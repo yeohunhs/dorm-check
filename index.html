@@ -1344,23 +1344,82 @@
           <input type="text" value="${escapeHtml(state.searchQuery)}" oninput="setSearchQuery(this.value)" placeholder="🔍 호실·화장실·거실 검색 (예: 203, 거실, 문쪽, 누수, 단기)" class="w-full h-9 px-3 rounded-xl border border-slate-300 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500" />
         </section>
 
-        <!-- 복도 이동 순서 그리드 (호실 → 화장실 → 거실) -->
-        <section class="bg-white rounded-2xl border border-slate-200 p-3 shadow-sm space-y-2">
-          <div class="flex items-center justify-between text-[11px] font-bold text-slate-500 px-0.5">
-            <span>📍 복도 이동 순서: ${bConfig.isNew ? '호실(3실) → 화장실(문쪽·거실쪽) → 라인 거실' : '호실(11실) → 층 화장실 → 층 거실'}</span>
-          </div>
-
+        <!-- 층별 독립 카드 복도 동선 (호실 → 화장실 → 거실) -->
+        <div class="space-y-3.5">
           ${units.length === 0 ? `
-            <div class="py-10 text-center text-xs text-slate-400 font-semibold">조건에 해당하는 점검 구역이 없습니다.</div>
-          ` : `
-            <div class="grid grid-cols-3 sm:grid-cols-4 gap-2">
-              ${units.map(u => renderUnitCard(u, effRound)).join('')}
+            <div class="bg-white rounded-2xl border border-slate-200 py-10 text-center text-xs text-slate-400 font-semibold shadow-sm">
+              조건에 해당하는 점검 구역이 없습니다.
             </div>
-          `}
-        </section>
+          ` : renderFloorGroupedCards(bConfig, units, effRound)}
+        </div>
       `;
 
       container.innerHTML = html;
+    }
+
+    // 층별 독립 카드 렌더링 (구관: 층별 1카드 / 신관: 층별 1카드 내 3개 라인 서브박스)
+    function renderFloorGroupedCards(bConfig, filteredUnits, effRound) {
+      const targetFloors = state.floorFilter === 'all'
+        ? bConfig.floors
+        : bConfig.floors.filter(f => String(f) === String(state.floorFilter));
+
+      return targetFloors.map(floor => {
+        const floorUnits = filteredUnits.filter(u => u.floor === floor);
+        if (floorUnits.length === 0) return '';
+
+        if (!bConfig.isNew) {
+          // 구관: {dong}동 {floor}층 복도 동선 (3열 그리드: 11호실 → 층 화장실 → 층 거실)
+          return `
+            <section class="bg-white rounded-2xl border border-slate-200 p-3.5 sm:p-4 shadow-sm">
+              <div class="flex items-center justify-between gap-2 mb-3">
+                <h3 class="text-sm sm:text-base font-extrabold text-slate-900">${bConfig.name} ${floor}층 복도 동선</h3>
+                <span class="text-[11px] font-bold text-slate-500 whitespace-nowrap">호실 11실 → 층 화장실 → 층 거실 순</span>
+              </div>
+              <div class="grid grid-cols-3 gap-2">
+                ${floorUnits.map(u => renderUnitCard(u, effRound)).join('')}
+              </div>
+            </section>
+          `;
+        } else {
+          // 신관: {dong}동 {floor}층 복도 동선 (3개 라인 서브박스: 01-3, 04-6, 07-9)
+          const prefix = `${bConfig.num}${floor}`;
+          const lineKeys = ['01-3', '04-6', '07-9'];
+
+          const lineBoxesHtml = lineKeys.map(lk => {
+            const lineLabel = `${prefix}${lk} 라인`;
+            const lineUnits = floorUnits.filter(u => u.lineLabel === lineLabel);
+            if (lineUnits.length === 0) return '';
+
+            const roomUnits = lineUnits.filter(u => u.type === 'room');
+            const facilityUnits = lineUnits.filter(u => u.type !== 'room');
+
+            return `
+              <div class="rounded-xl border border-slate-200/80 bg-slate-50/60 p-2 sm:p-2.5 mb-2.5 last:mb-0">
+                ${roomUnits.length > 0 ? `
+                  <div class="grid grid-cols-3 gap-2 ${facilityUnits.length > 0 ? 'mb-2' : ''}">
+                    ${roomUnits.map(u => renderUnitCard(u, effRound)).join('')}
+                  </div>
+                ` : ''}
+                ${facilityUnits.length > 0 ? `
+                  <div class="grid grid-cols-3 gap-1.5 sm:gap-2">
+                    ${facilityUnits.map(u => renderUnitCard(u, effRound)).join('')}
+                  </div>
+                ` : ''}
+              </div>
+            `;
+          }).join('');
+
+          return `
+            <section class="bg-white rounded-2xl border border-slate-200 p-3.5 sm:p-4 shadow-sm">
+              <div class="flex items-center justify-between gap-2 mb-3">
+                <h3 class="text-sm sm:text-base font-extrabold text-slate-900">${bConfig.name} ${floor}층 복도 동선</h3>
+                <span class="text-[11px] font-bold text-slate-500 whitespace-nowrap">호실 3실 → 문쪽·거실쪽 화장실 → 라인 거실 순</span>
+              </div>
+              ${lineBoxesHtml}
+            </section>
+          `;
+        }
+      }).join('');
     }
 
     function renderUnitCard(u, effRound) {
