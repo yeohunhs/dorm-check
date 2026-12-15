@@ -962,7 +962,7 @@
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       } catch (e) {
-        showToast('기기 캐시 용량이 찼습니다. 서버 동기화는 정상 유지됩니다.', 'error');
+        console.warn('기기 캐시 용량 초과 (서버 동기화는 정상 유지됨):', e);
       }
     }
 
@@ -1107,24 +1107,41 @@
         return;
       }
       updateSyncBadge('syncing', '불러오기');
-      const { data, error } = await sbClient.from(SUPABASE_TABLE).select('*');
-      if (error) {
-        console.error('서버 조회 오류:', error);
-        isServerConnected = false;
-        updateSyncBadge('offline', '권한/연결확인');
-        if (showAlert) showToast(`서버 연결 확인 필요: ${error.message}`, 'error');
-        return;
+      const allData = [];
+      const PAGE_SIZE = 20;
+      let from = 0;
+
+      while (true) {
+        const { data, error } = await sbClient
+          .from(SUPABASE_TABLE)
+          .select('*')
+          .order('id', { ascending: true })
+          .range(from, from + PAGE_SIZE - 1);
+
+        if (error) {
+          console.error('서버 조회 오류:', error);
+          isServerConnected = false;
+          updateSyncBadge('offline', '권한/연결확인');
+          if (showAlert) showToast(`서버 연결 확인 필요: ${error.message}`, 'error');
+          return;
+        }
+
+        if (!Array.isArray(data) || data.length === 0) break;
+        allData.push(...data);
+        updateSyncBadge('syncing', `불러오기 ${allData.length}건`);
+        if (data.length < PAGE_SIZE) break;
+        from += PAGE_SIZE;
       }
 
       isServerConnected = true;
       updateSyncBadge('connected', '실시간');
 
-      if (Array.isArray(data)) {
-        data.forEach(row => applyServerRow(row));
+      if (allData.length > 0) {
+        allData.forEach(row => applyServerRow(row));
         saveStateLocalOnly();
         renderAll();
       }
-      const checkCount = Array.isArray(data) ? data.filter(row => row.id !== LOCKED_META_ID && row.uid !== LOCKED_META_ID).length : 0;
+      const checkCount = allData.filter(row => row.id !== LOCKED_META_ID && row.uid !== LOCKED_META_ID).length;
       if (showAlert) showToast(`서버 동기화 완료 (${checkCount}건)`);
     }
 
@@ -1214,12 +1231,36 @@
         return;
       }
 
-      updateSyncBadge('syncing', '일괄업로드');
-      const { error } = await sbClient.from(SUPABASE_TABLE).upsert(rows, { onConflict: 'id' });
-      if (error) {
-        updateSyncBadge('offline', '업로드오류');
-        showToast(`업로드 실패: ${error.message}`, 'error');
-        return;
+      // 용량/건수 기준 분할 업로드 (Supabase statement timeout 방지)
+      const MAX_BATCH_BYTES = 400 * 1024;
+      const MAX_BATCH_ROWS = 10;
+      const batches = [];
+      let currentBatch = [];
+      let currentBytes = 0;
+
+      for (const row of rows) {
+        const rowBytes = JSON.stringify(row).length;
+        if (currentBatch.length > 0 && (currentBatch.length >= MAX_BATCH_ROWS || currentBytes + rowBytes > MAX_BATCH_BYTES)) {
+          batches.push(currentBatch);
+          currentBatch = [];
+          currentBytes = 0;
+        }
+        currentBatch.push(row);
+        currentBytes += rowBytes;
+      }
+      if (currentBatch.length > 0) batches.push(currentBatch);
+
+      let uploaded = 0;
+      for (let i = 0; i < batches.length; i++) {
+        updateSyncBadge('syncing', `업로드 ${uploaded}/${rows.length}`);
+        const { error } = await sbClient.from(SUPABASE_TABLE).upsert(batches[i], { onConflict: 'id' });
+        if (error) {
+          console.error(`분할 업로드 오류 (${i + 1}/${batches.length}):`, error);
+          updateSyncBadge('offline', '업로드오류');
+          showToast(`업로드 실패 (${uploaded}/${rows.length}건 완료): ${error.message}`, 'error');
+          return;
+        }
+        uploaded += batches[i].length;
       }
 
       updateSyncBadge('connected', '실시간');
