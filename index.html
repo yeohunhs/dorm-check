@@ -26,9 +26,65 @@
     .safe-footer {
       padding-bottom: calc(10px + var(--safe-bottom));
     }
+    @media print {
+      @page { size: A4; margin: 12mm; }
+      body { background: #ffffff !important; padding-bottom: 0 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      body > *:not(#printReportOverlay) { display: none !important; }
+      #printReportOverlay {
+        position: static !important;
+        inset: auto !important;
+        display: block !important;
+        background: #ffffff !important;
+        padding: 0 !important;
+        overflow: visible !important;
+        height: auto !important;
+      }
+      #printReportToolbar { display: none !important; }
+      #printReportPaper {
+        box-shadow: none !important;
+        border: none !important;
+        border-radius: 0 !important;
+        max-width: 100% !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+      .print-avoid-break {
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+    }
   </style>
 </head>
 <body class="text-slate-800 antialiased selection:bg-indigo-100">
+
+  <!-- 0. 임원진 로그인 게이트 (접속 비밀번호 + 점검자 이름) -->
+  <div id="loginOverlay" class="fixed inset-0 z-[100] bg-slate-900/95 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-200 space-y-5">
+      <div class="text-center space-y-1.5">
+        <div class="w-12 h-12 mx-auto rounded-2xl bg-slate-900 text-white text-base font-extrabold flex items-center justify-center shadow-md">
+          성빈
+        </div>
+        <h2 class="text-lg font-extrabold text-slate-900">성빈학사 시설 점검 로그인</h2>
+        <p class="text-xs text-slate-500">임원진 전용 시스템입니다. 이름과 접속 비밀번호를 입력해 주세요.</p>
+      </div>
+
+      <form onsubmit="handleLoginSubmit(event)" class="space-y-3">
+        <div>
+          <label class="block text-[11px] font-extrabold text-slate-700 mb-1">👤 직책 및 이름</label>
+          <input id="loginNameInput" type="text" autocomplete="name" placeholder="예: 2동장 윤여훈" class="w-full h-11 px-3.5 rounded-xl border border-slate-300 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-extrabold text-slate-700 mb-1">🔑 접속 비밀번호</label>
+          <input id="loginPassInput" type="password" autocomplete="current-password" placeholder="임원진 공동 비밀번호 입력" class="w-full h-11 px-3.5 rounded-xl border border-slate-300 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <p id="loginErrorMsg" class="hidden text-xs font-extrabold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2"></p>
+        <button type="submit" class="touch-btn w-full rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white font-extrabold text-sm shadow-sm transition">
+          🔐 로그인하고 점검 시작
+        </button>
+      </form>
+      <p class="text-[11px] text-center text-slate-400">한 번 로그인하면 이 기기에서 자동 유지됩니다.</p>
+    </div>
+  </div>
 
   <!-- 1. 슬림 고정 상단 헤더 (1차 원본 화이트 UI + 실시간 상태 & 점검자) -->
   <header class="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200 shadow-sm">
@@ -109,9 +165,14 @@
         실시간 공동 작업 시 누가 마지막으로 점검·수정했는지 기록됩니다. (예: <span class="font-bold text-slate-800">2동장 윤여훈</span>, <span class="font-bold text-slate-800">총무 김수진</span>)
       </p>
       <input id="inspectorInput" type="text" placeholder="직책 및 이름 입력 (예: 2동장 윤여훈)" class="w-full h-10 px-3 rounded-xl border border-slate-300 text-xs sm:text-sm font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-      <button onclick="saveInspectorName()" class="touch-btn w-full rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs sm:text-sm">
-        저장하기
-      </button>
+      <div class="space-y-2">
+        <button onclick="saveInspectorName()" class="touch-btn w-full rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs sm:text-sm">
+          저장하기
+        </button>
+        <button onclick="handleLogout()" class="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-rose-50 hover:text-rose-700 text-slate-600 font-bold text-xs transition">
+          🚪 로그아웃 (잠금 화면으로)
+        </button>
+      </div>
     </div>
   </div>
 
@@ -232,6 +293,10 @@
           ☁️ 내 기기 기존 점검 기록 → 서버로 올리기
         </button>
 
+        <button onclick="closeDataModal(); openPrintReport(false);" class="touch-btn w-full rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-xs sm:text-sm whitespace-nowrap transition">
+          🖨️ 사진 포함 이상 보고서 인쇄 / PDF 저장
+        </button>
+
         <button onclick="exportJSON()" class="touch-btn w-full rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs sm:text-sm whitespace-nowrap transition">
           📥 전체 차수 점검 데이터 JSON 백업
         </button>
@@ -243,14 +308,16 @@
 
         <div class="pt-3 border-t border-slate-200">
           <div id="resetConfirmBox" class="hidden bg-rose-50 border border-rose-200 rounded-xl p-3 mb-2 space-y-2">
-            <p class="text-xs font-bold text-rose-800">현재 기기 캐시 및 서버의 모든 차수(1~4차) 점검 기록을 초기화할까요?</p>
-            <div class="flex gap-2">
-              <button onclick="executeResetAll()" class="flex-1 py-2 rounded-lg bg-rose-600 text-white text-xs font-bold whitespace-nowrap">네, 전체 초기화</button>
+            <p class="text-xs font-extrabold text-rose-800">🔒 관리자 잠금: 서버의 모든 차수(1~4차) 점검 기록이 영구 삭제됩니다.</p>
+            <input id="resetPasswordInput" type="password" placeholder="관리자 초기화 비밀번호 입력" class="w-full h-9 px-2.5 rounded-lg border border-rose-300 bg-white text-xs font-bold focus:outline-none focus:ring-2 focus:ring-rose-500" />
+            <input id="resetPhraseInput" type="text" placeholder="확인을 위해 '초기화' 입력" class="w-full h-9 px-2.5 rounded-lg border border-rose-300 bg-white text-xs font-bold focus:outline-none focus:ring-2 focus:ring-rose-500" />
+            <div class="flex gap-2 pt-0.5">
+              <button onclick="executeResetAll()" class="flex-1 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold whitespace-nowrap">네, 영구 초기화</button>
               <button onclick="toggleResetConfirm(false)" class="flex-1 py-2 rounded-lg bg-white border border-slate-300 text-slate-700 text-xs font-bold whitespace-nowrap">취소</button>
             </div>
           </div>
           <button onclick="toggleResetConfirm(true)" class="touch-btn w-full rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-800 font-bold text-xs sm:text-sm whitespace-nowrap transition">
-            ⚠️ 전체 점검 기록 초기화
+            ⚠️ 전체 점검 기록 초기화 (관리자 전용)
           </button>
         </div>
       </div>
@@ -267,6 +334,27 @@
     </div>
   </div>
 
+  <!-- 사진 포함 이상 보고서 인쇄 / PDF 미리보기 오버레이 -->
+  <div id="printReportOverlay" class="fixed inset-0 z-[90] hidden bg-slate-900/80 backdrop-blur-sm overflow-y-auto p-3 sm:p-6">
+    <div id="printReportToolbar" class="max-w-3xl mx-auto mb-3 bg-white rounded-2xl border border-slate-200 p-3 shadow-lg flex items-center justify-between gap-2 sticky top-0 z-10">
+      <div class="min-w-0">
+        <div class="text-xs sm:text-sm font-extrabold text-slate-900 truncate">🖨️ 사진 포함 이상 보고서 (A4 인쇄 · PDF 저장)</div>
+        <div class="text-[11px] text-slate-500 truncate">인쇄 창에서 대상을 [PDF로 저장]으로 선택하면 파일로 저장됩니다.</div>
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button onclick="window.print()" class="h-9 px-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white text-xs font-extrabold whitespace-nowrap shadow-sm">
+          🖨️ 인쇄 / PDF 저장
+        </button>
+        <button onclick="closePrintReport()" class="h-9 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-extrabold whitespace-nowrap">
+          닫기 ✕
+        </button>
+      </div>
+    </div>
+    <div id="printReportPaper" class="max-w-3xl mx-auto bg-white rounded-2xl border border-slate-200 shadow-2xl p-5 sm:p-8 text-slate-900">
+      <div id="printReportContent"></div>
+    </div>
+  </div>
+
   <!-- 토스트 알림 -->
   <div id="toastContainer" class="fixed top-14 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-1.5 pointer-events-none w-full max-w-xs px-3"></div>
 
@@ -279,6 +367,9 @@
     const SUPABASE_TABLE = 'dorm_checks';
     const SUPABASE_BUCKET = 'dorm-photos';
     const MAX_PHOTOS_PER_ITEM = 6;
+    const APP_ACCESS_CODE = 'seongbin2026';   // 임원진 공동 접속 비밀번호
+    const ADMIN_RESET_CODE = 'admin2026';     // 전체 초기화 관리자 비밀번호
+    const AUTH_STORAGE_KEY = 'seongbin_auth_v1';
 
     let sbClient = null;
     let isServerConnected = false;
@@ -2292,6 +2383,9 @@
                 <option value="restroom" ${state.issueFilterType === 'restroom' ? 'selected' : ''}>화장실</option>
                 <option value="living" ${state.issueFilterType === 'living' ? 'selected' : ''}>거실</option>
               </select>
+              <button onclick="openPrintReport(true)" class="h-8 px-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-95 text-white text-xs font-extrabold whitespace-nowrap shadow-sm">
+                🖨️ PDF 보고서
+              </button>
             </div>
           </div>
 
@@ -3077,11 +3171,18 @@
 
     function exportCSV() {
       const defects = collectAllDefects();
-      const headers = ['차수', '동', '공간구분', '대상위치', '점검항목/시설물', '이상증상', '조치필요사항', '사진수', '점검자'];
+      const headers = ['차수', '동', '공간구분', '대상위치', '점검항목/시설물', '이상증상', '조치필요사항', '사진수', '사진링크(URL)', '점검자'];
       const typeKor = { room: '호실', restroom: '화장실', living: '거실' };
 
       const csvRows = [headers.join(',')];
       defects.forEach(d => {
+        const linkText = (d.photoUrls || []).map((url, idx) => {
+          if (typeof url === 'string' && (url.startsWith('http://') || url.startsWith('https://'))) {
+            return url;
+          }
+          return `[내장사진${idx + 1}: PDF보고서에서 확인]`;
+        }).join('\n');
+
         const row = [
           `${d.round}차`,
           d.buildingId,
@@ -3091,6 +3192,7 @@
           d.symptom || '',
           d.action || '',
           d.photoCount,
+          linkText,
           d.updatedBy || ''
         ].map(val => `"${String(val).replace(/"/g, '""')}"`);
         csvRows.push(row.join(','));
@@ -3124,9 +3226,20 @@
     function toggleResetConfirm(show) {
       const box = document.getElementById('resetConfirmBox');
       if (box) box.classList.toggle('hidden', !show);
+      const pwEl = document.getElementById('resetPasswordInput');
+      const phEl = document.getElementById('resetPhraseInput');
+      if (pwEl) pwEl.value = '';
+      if (phEl) phEl.value = '';
     }
 
     async function executeResetAll() {
+      const pw = (document.getElementById('resetPasswordInput')?.value || '').trim();
+      const phrase = (document.getElementById('resetPhraseInput')?.value || '').trim();
+      if (pw !== ADMIN_RESET_CODE || phrase !== '초기화') {
+        showToast("관리자 비밀번호 또는 확인 문구('초기화')가 일치하지 않습니다.", 'error');
+        return;
+      }
+
       state.roundData = { 1: {}, 2: {}, 3: {}, 4: {} };
       state.customLocked = {};
       state.unlockedOverrides = {};
@@ -3230,11 +3343,171 @@
     }
 
     // =========================================================================
-    // 11. 초기 구동
+    // 11. 사진 포함 이상 보고서 인쇄 / PDF 생성
     // =========================================================================
-    loadState();
-    renderAll();
-    initSupabase();
+    function openPrintReport(useCurrentFilters = false) {
+      const allDefects = collectAllDefects();
+      const defects = useCurrentFilters
+        ? allDefects.filter(d => {
+            const roundOk = state.issueFilterRound === 'all' || String(d.round) === String(state.issueFilterRound);
+            const bldOk = state.issueFilterBuilding === 'all' || d.buildingId === state.issueFilterBuilding;
+            const typeOk = state.issueFilterType === 'all' || d.unitType === state.issueFilterType;
+            return roundOk && bldOk && typeOk;
+          })
+        : allDefects;
+
+      const typeKor = { room: '호실', restroom: '화장실', living: '거실' };
+      const nowStr = new Date().toLocaleString('ko-KR', {
+        year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit'
+      });
+
+      const scopeParts = [];
+      if (useCurrentFilters) {
+        scopeParts.push(state.issueFilterRound === 'all' ? '전체 차수' : `${state.issueFilterRound}차`);
+        scopeParts.push(state.issueFilterBuilding === 'all' ? '1~6동 전체' : state.issueFilterBuilding);
+        scopeParts.push(state.issueFilterType === 'all' ? '전체 공간' : (typeKor[state.issueFilterType] || state.issueFilterType));
+      } else {
+        scopeParts.push('전체 차수 · 1~6동 전체');
+      }
+
+      const bldSummary = BUILDING_CONFIG.map(b => {
+        const cnt = defects.filter(d => d.buildingId === b.id).length;
+        return `<td class="border border-slate-300 px-2 py-1.5 text-center font-bold ${cnt > 0 ? 'text-rose-700 bg-rose-50/50' : 'text-slate-500'}">${cnt}건</td>`;
+      }).join('');
+
+      const cardsHtml = defects.length === 0
+        ? `<div class="py-12 text-center text-sm font-bold text-slate-400 border border-dashed border-slate-300 rounded-xl">선택된 조건의 이상 및 특이사항이 없습니다.</div>`
+        : defects.map((d, idx) => `
+            <div class="print-avoid-break border border-slate-300 rounded-xl p-3.5 space-y-2 bg-white">
+              <div class="flex items-center justify-between gap-2 border-b border-slate-100 pb-1.5">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="px-1.5 py-0.5 rounded bg-slate-900 text-white text-[11px] font-extrabold">${idx + 1}</span>
+                  <span class="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-800 text-[11px] font-extrabold">${d.round}차</span>
+                  <span class="text-sm font-extrabold text-slate-900">${escapeHtml(d.fullTitle)}</span>
+                  <span class="text-xs font-bold text-slate-500">(${typeKor[d.unitType] || d.unitType})</span>
+                </div>
+                <span class="text-[11px] font-bold text-slate-500">${d.updatedBy ? `점검자: ${escapeHtml(d.updatedBy)}` : ''}</span>
+              </div>
+              <div class="text-xs space-y-1">
+                <div><span class="font-extrabold text-slate-700">• 점검항목:</span> ${escapeHtml(d.facility)}</div>
+                <div><span class="font-extrabold text-rose-700">• 이상증상:</span> <span class="font-bold text-rose-800">${escapeHtml(d.symptom || '(상세 미기입)')}</span></div>
+                <div><span class="font-extrabold text-slate-700">• 조치사항:</span> ${escapeHtml(d.action || '수리/교체 요청')}</div>
+              </div>
+              ${(d.photoUrls && d.photoUrls.length > 0) ? `
+                <div class="grid grid-cols-3 gap-2 pt-1.5">
+                  ${d.photoUrls.map((url, pIdx) => `
+                    <div class="border border-slate-200 rounded-lg overflow-hidden bg-slate-50 aspect-[4/3]">
+                      <img src="${url}" alt="${escapeHtml(d.fullTitle)} 사진 ${pIdx + 1}" class="w-full h-full object-cover" />
+                    </div>
+                  `).join('')}
+                </div>
+              ` : ''}
+            </div>
+          `).join('');
+
+      document.getElementById('printReportContent').innerHTML = `
+        <div class="space-y-4">
+          <div class="border-b-2 border-slate-900 pb-3 flex items-end justify-between gap-2 flex-wrap">
+            <div>
+              <div class="text-[11px] font-extrabold text-indigo-700 tracking-wide">한신대학교 성빈학사 시설 점검 시스템</div>
+              <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-0.5">시설 점검 이상 내역 보고서</h1>
+            </div>
+            <div class="text-right text-[11px] text-slate-600 font-semibold space-y-0.5">
+              <div>출력일시: ${nowStr}</div>
+              <div>범위: ${scopeParts.join(' / ')}</div>
+              <div>작성자: ${escapeHtml(inspectorName || '미지정')} · 총 <strong class="text-rose-700">${defects.length}건</strong></div>
+            </div>
+          </div>
+
+          <table class="w-full text-xs border-collapse">
+            <thead>
+              <tr class="bg-slate-100">
+                ${BUILDING_CONFIG.map(b => `<th class="border border-slate-300 px-2 py-1.5 text-center font-extrabold text-slate-800">${b.name}</th>`).join('')}
+              </tr>
+            </thead>
+            <tbody>
+              <tr>${bldSummary}</tr>
+            </tbody>
+          </table>
+
+          <div class="space-y-3">
+            ${cardsHtml}
+          </div>
+        </div>
+      `;
+
+      document.getElementById('printReportOverlay').classList.remove('hidden');
+    }
+
+    function closePrintReport() {
+      document.getElementById('printReportOverlay').classList.add('hidden');
+    }
+
+    // =========================================================================
+    // 12. 임원진 로그인 / 로그아웃 및 초기 구동
+    // =========================================================================
+    function isAuthenticated() {
+      return localStorage.getItem(AUTH_STORAGE_KEY) === APP_ACCESS_CODE;
+    }
+
+    function showLoginOverlay() {
+      const overlay = document.getElementById('loginOverlay');
+      const nameInput = document.getElementById('loginNameInput');
+      const passInput = document.getElementById('loginPassInput');
+      const errEl = document.getElementById('loginErrorMsg');
+      if (nameInput) nameInput.value = inspectorName || '';
+      if (passInput) passInput.value = '';
+      if (errEl) errEl.classList.add('hidden');
+      if (overlay) overlay.classList.remove('hidden');
+    }
+
+    function handleLoginSubmit(event) {
+      event.preventDefault();
+      const nameVal = (document.getElementById('loginNameInput')?.value || '').trim();
+      const passVal = (document.getElementById('loginPassInput')?.value || '').trim();
+      const errEl = document.getElementById('loginErrorMsg');
+
+      if (!nameVal) {
+        if (errEl) {
+          errEl.textContent = '직책 및 이름을 입력해 주세요. (예: 2동장 윤여훈)';
+          errEl.classList.remove('hidden');
+        }
+        return;
+      }
+      if (passVal !== APP_ACCESS_CODE) {
+        if (errEl) {
+          errEl.textContent = '접속 비밀번호가 올바르지 않습니다.';
+          errEl.classList.remove('hidden');
+        }
+        return;
+      }
+
+      inspectorName = nameVal;
+      localStorage.setItem(INSPECTOR_KEY, nameVal);
+      localStorage.setItem(AUTH_STORAGE_KEY, APP_ACCESS_CODE);
+
+      document.getElementById('loginOverlay')?.classList.add('hidden');
+      loadState();
+      renderAll();
+      if (!sbClient) initSupabase();
+      showToast(`환영합니다, ${nameVal}님!`);
+    }
+
+    function handleLogout() {
+      localStorage.removeItem(AUTH_STORAGE_KEY);
+      closeInspectorModal();
+      showLoginOverlay();
+      showToast('로그아웃되었습니다.');
+    }
+
+    if (isAuthenticated()) {
+      document.getElementById('loginOverlay')?.classList.add('hidden');
+      loadState();
+      renderAll();
+      initSupabase();
+    } else {
+      showLoginOverlay();
+    }
   </script>
 </body>
 </html>
