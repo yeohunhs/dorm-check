@@ -2,72 +2,99 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>성빈학사 1~6동 호실별 시설 점검 관리 시스템</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>성빈학사 1~6동 시설점검</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
   <style>
+    :root {
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
     body {
       font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif;
       background-color: #f1f5f9;
       -webkit-tap-highlight-color: transparent;
+      padding-bottom: calc(84px + var(--safe-bottom));
     }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-    .touch-target { min-height: 44px; touch-action: manipulation; }
+    .touch-btn {
+      min-height: 44px;
+      touch-action: manipulation;
+    }
+    .safe-footer {
+      padding-bottom: calc(10px + var(--safe-bottom));
+    }
   </style>
 </head>
-<body class="text-slate-800 antialiased pb-24">
+<body class="text-slate-800 antialiased selection:bg-indigo-100">
 
-  <!-- 상단 고정 헤더 & 1~6동 탭 네비게이션 -->
-  <header class="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200 shadow-sm">
-    <div class="max-w-5xl mx-auto px-3 sm:px-6 pt-2.5 pb-2">
-      <!-- 상단 타이틀 및 빠른 보고 버튼 -->
-      <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
-        <div class="flex items-center gap-2">
-          <div class="w-9 h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center font-extrabold text-sm shadow-sm shrink-0">
-            성빈
-          </div>
-          <div>
-            <h1 class="text-sm sm:text-base font-extrabold text-slate-900 leading-tight">성빈학사 1~6동 시설 점검 시스템</h1>
-            <p class="text-[11px] text-slate-500 font-medium">총 298개 호실 전수 점검 · 자동 저장</p>
-          </div>
-        </div>
-
-        <div class="flex items-center gap-1.5">
-          <button onclick="copyKakaoReport()" class="touch-target px-2.5 sm:px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 active:scale-95 text-white text-xs font-extrabold shadow-sm transition">
-            📋 보고 복사
-          </button>
-          <button onclick="exportCSV()" class="touch-target px-2.5 sm:px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs font-extrabold shadow-sm transition">
-            📥 엑셀(CSV)
-          </button>
-          <button onclick="openDataModal()" class="touch-target px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">
-            백업/관리
-          </button>
-        </div>
+  <!-- 1. 슬림 고정 헤더 (모바일 한 줄 48px 높이 · 줄바꿈 완벽 방지) -->
+  <header id="mainHeader" class="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200 shadow-sm">
+    <!-- 기본 목록/대시보드 모드 헤더 -->
+    <div id="defaultHeaderBar" class="max-w-3xl mx-auto px-3 h-12 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="w-7 h-7 rounded-lg bg-slate-900 text-white text-xs font-extrabold flex items-center justify-center shrink-0">
+          성빈
+        </span>
+        <h1 class="text-sm sm:text-base font-extrabold text-slate-900 whitespace-nowrap truncate">
+          성빈학사 시설점검
+        </h1>
+        <span class="hidden sm:inline-block px-2 py-0.5 rounded-md bg-slate-100 text-slate-500 text-[11px] font-bold whitespace-nowrap">
+          298실 · 자동저장
+        </span>
       </div>
 
-      <!-- 1~6동 + 전체현황 가로 스크롤 탭 -->
-      <nav id="buildingTabs" class="flex items-center gap-1.5 pt-2 overflow-x-auto no-scrollbar"></nav>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button onclick="copyKakaoReport()" class="h-8 px-2.5 rounded-lg bg-amber-500 hover:bg-amber-600 active:scale-95 text-white text-xs font-extrabold whitespace-nowrap shadow-sm transition">
+          복사
+        </button>
+        <button onclick="exportCSV()" class="h-8 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs font-extrabold whitespace-nowrap shadow-sm transition">
+          엑셀
+        </button>
+        <button onclick="openDataModal()" class="h-8 px-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 text-xs font-bold whitespace-nowrap transition">
+          관리
+        </button>
+      </div>
     </div>
+
+    <!-- 호실 점검 모드 전용 상단 고정 바 ([← 목록] + [호실/구관·신관] + [⚡ 전체 정상]) -->
+    <div id="roomHeaderBar" class="hidden max-w-3xl mx-auto px-3 h-12 flex items-center justify-between gap-1.5">
+      <button onclick="backToBuildingGrid()" class="h-9 px-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-800 text-xs font-extrabold whitespace-nowrap shrink-0 flex items-center gap-1">
+        <span>← 목록</span>
+      </button>
+
+      <div id="roomHeaderTitle" class="flex items-center justify-center gap-1.5 min-w-0 flex-1">
+        <!-- 동적 렌더링 -->
+      </div>
+
+      <button onclick="markCurrentRoomAllNormal()" class="h-9 px-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs font-extrabold whitespace-nowrap shrink-0 shadow-sm flex items-center gap-1">
+        <span>⚡ 전체 정상</span>
+      </button>
+    </div>
+
+    <!-- 2. 4열 그리드 네비게이션 (전체 / 1동 / 2동 / 3동 / 4동 / 5동 / 6동 / 이상목록) -->
+    <nav id="buildingGridNav" class="max-w-3xl mx-auto px-3 py-2 bg-slate-50/90 border-t border-slate-100">
+      <div id="buildingTabs" class="grid grid-cols-4 gap-1.5"></div>
+    </nav>
   </header>
 
-  <!-- 메인 작업 컨테이너 -->
-  <main id="mainContainer" class="max-w-5xl mx-auto px-3 sm:px-6 pt-3.5 space-y-3.5"></main>
+  <!-- 메인 콘텐츠 컨테이너 -->
+  <main id="mainContainer" class="max-w-3xl mx-auto px-3 pt-3 space-y-3"></main>
 
-  <!-- 호실 점검 화면 전용 하단 고정 액션 바 -->
-  <div id="stickyRoomFooter" class="hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur border-t border-slate-200 shadow-[0_-4px_12px_rgba(0,0,0,0.06)]">
-    <div class="max-w-5xl mx-auto px-3 sm:px-6 py-2.5 flex items-center gap-2">
-      <button onclick="markCurrentRoomAllNormal()" class="touch-target flex-1 py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-extrabold text-xs sm:text-sm shadow-sm transition flex items-center justify-center gap-1.5">
-        <span>⚡ 이 호실 전체 정상 처리</span>
+  <!-- 3. 호실 점검 전용 하단 고정 액션 바 (아이폰 홈 바 safe-area 반영) -->
+  <div id="stickyRoomFooter" class="hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur border-t border-slate-200 shadow-[0_-4px_16px_rgba(0,0,0,0.08)] safe-footer">
+    <div class="max-w-3xl mx-auto px-3 pt-2.5 flex items-center gap-2">
+      <button onclick="goPrevRoom()" class="touch-btn w-1/3 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-800 font-extrabold text-xs sm:text-sm whitespace-nowrap transition flex items-center justify-center gap-1">
+        <span>◀ 이전 호실</span>
       </button>
-      <button onclick="saveAndGoNextRoom()" class="touch-target flex-1 py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white font-extrabold text-xs sm:text-sm shadow-sm transition flex items-center justify-center gap-1.5">
+      <button onclick="saveAndGoNextRoom()" class="touch-btn flex-1 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-extrabold text-xs sm:text-sm whitespace-nowrap shadow-sm transition flex items-center justify-center gap-1">
         <span>💾 저장 후 다음 호실 ▶</span>
       </button>
     </div>
   </div>
 
-  <!-- 데이터 백업/복원/초기화 모달 -->
+  <!-- 데이터 백업 / 복원 / 초기화 모달 -->
   <div id="dataModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl border border-slate-200 space-y-4">
       <div class="flex items-center justify-between border-b border-slate-100 pb-3">
@@ -75,25 +102,25 @@
         <button onclick="closeDataModal()" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold text-slate-600">✕</button>
       </div>
       <p class="text-xs text-slate-600 leading-relaxed">
-        점검 기록은 기기 브라우저에 실시간 자동 저장됩니다. 다른 동장님이나 행정실에 데이터를 인계할 때는 JSON 백업 파일을 활용하세요.
+        점검 데이터는 현재 스마트폰 브라우저에 자동 저장됩니다. 동별 점검 결과를 합치거나 기기를 바꿀 때는 JSON 백업 파일을 사용하세요.
       </p>
       <div class="space-y-2.5">
-        <button onclick="exportJSON()" class="touch-target w-full rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs sm:text-sm transition">
-          📥 전체 점검 데이터 JSON 백업 다운로드
+        <button onclick="exportJSON()" class="touch-btn w-full rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs sm:text-sm whitespace-nowrap transition">
+          📥 전체 점검 데이터 JSON 백업
         </button>
-        <label class="touch-target w-full rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-800 font-bold text-xs sm:text-sm flex items-center justify-center cursor-pointer transition">
-          <span>📤 JSON 백업 파일 불러오기 (복원)</span>
+        <label class="touch-btn w-full rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-800 font-bold text-xs sm:text-sm whitespace-nowrap flex items-center justify-center cursor-pointer transition">
+          <span>📤 JSON 백업 파일 불러오기</span>
           <input type="file" accept=".json" onchange="importJSON(event)" class="hidden" />
         </label>
         <div class="pt-3 border-t border-slate-200">
           <div id="resetConfirmBox" class="hidden bg-rose-50 border border-rose-200 rounded-xl p-3 mb-2 space-y-2">
             <p class="text-xs font-bold text-rose-800">298개 호실의 모든 점검 기록이 삭제됩니다. 초기화할까요?</p>
             <div class="flex gap-2">
-              <button onclick="executeResetAll()" class="flex-1 py-2 rounded-lg bg-rose-600 text-white text-xs font-bold">네, 초기화 실행</button>
-              <button onclick="toggleResetConfirm(false)" class="flex-1 py-2 rounded-lg bg-white border border-slate-300 text-slate-700 text-xs font-bold">취소</button>
+              <button onclick="executeResetAll()" class="flex-1 py-2 rounded-lg bg-rose-600 text-white text-xs font-bold whitespace-nowrap">네, 초기화</button>
+              <button onclick="toggleResetConfirm(false)" class="flex-1 py-2 rounded-lg bg-white border border-slate-300 text-slate-700 text-xs font-bold whitespace-nowrap">취소</button>
             </div>
           </div>
-          <button onclick="toggleResetConfirm(true)" class="touch-target w-full rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-800 font-bold text-xs sm:text-sm transition">
+          <button onclick="toggleResetConfirm(true)" class="touch-btn w-full rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-800 font-bold text-xs sm:text-sm whitespace-nowrap transition">
             ⚠️ 전체 점검 기록 초기화
           </button>
         </div>
@@ -102,17 +129,18 @@
   </div>
 
   <!-- 토스트 알림 -->
-  <div id="toastContainer" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 pointer-events-none w-full max-w-sm px-4"></div>
+  <div id="toastContainer" class="fixed top-14 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-1.5 pointer-events-none w-full max-w-xs px-3"></div>
 
   <script>
     // =========================================================================
-    // 1. 성빈학사 1~6동 298개 호실 정밀 데이터 구축 (침대번호 제거 · 중복제거 완료)
+    // 1. 성빈학사 1~6동 전체 298개 호실 마스터 데이터 (침대번호 제거 · 중복제거 완료)
     // =========================================================================
     const BUILDING_CONFIG = [
       {
         id: '1동',
         name: '1동',
-        complex: '제1생활관(구관)',
+        complex: '구관',
+        complexFull: '제1생활관(구관)',
         gender: '남',
         isNew: false,
         floors: [2, 3, 4],
@@ -122,7 +150,8 @@
       {
         id: '2동',
         name: '2동',
-        complex: '제1생활관(구관)',
+        complex: '구관',
+        complexFull: '제1생활관(구관)',
         gender: '남',
         isNew: false,
         floors: [1, 2, 3, 4],
@@ -132,7 +161,8 @@
       {
         id: '3동',
         name: '3동',
-        complex: '제1생활관(구관)',
+        complex: '구관',
+        complexFull: '제1생활관(구관)',
         gender: '여',
         isNew: false,
         floors: [1, 2, 3, 4],
@@ -145,7 +175,8 @@
       {
         id: '4동',
         name: '4동',
-        complex: '제1생활관(구관)',
+        complex: '구관',
+        complexFull: '제1생활관(구관)',
         gender: '여',
         isNew: false,
         floors: [2, 3, 4],
@@ -155,7 +186,8 @@
       {
         id: '5동',
         name: '5동',
-        complex: '제2생활관(신관)',
+        complex: '신관',
+        complexFull: '제2생활관(신관)',
         gender: '남',
         isNew: true,
         floors: [1, 2, 3, 4, 5, 6, 7, 8],
@@ -168,7 +200,8 @@
       {
         id: '6동',
         name: '6동',
-        complex: '제2생활관(신관)',
+        complex: '신관',
+        complexFull: '제2생활관(신관)',
         gender: '여',
         isNew: true,
         floors: [1, 2, 3, 4, 5, 6, 7, 8],
@@ -180,7 +213,6 @@
       }
     ];
 
-    // 298개 호실 마스터 리스트 자동 생성
     const ALL_ROOMS = [];
     const ROOM_MAP = {};
 
@@ -193,6 +225,7 @@
             roomNum,
             buildingId: b.id,
             complex: b.complex,
+            complexFull: b.complexFull,
             gender: b.gender,
             isNew: b.isNew,
             floor,
@@ -205,186 +238,195 @@
     });
 
     // =========================================================================
-    // 2. 시설 점검 1~9번 체크리스트 스키마 (PDF 전 항목 반영)
+    // 2. 시설 점검 1~9번 전체 체크리스트 & 모바일 원터치 퀵태그
     // =========================================================================
+    const UNIVERSAL_QUICK_TAGS = [
+      '파손/고장',
+      '누수/얼룩',
+      '점등불량',
+      '청소불량',
+      '비품과다(회수)',
+      '수량부족'
+    ];
+
     const CHECKLIST_SECTIONS = [
       {
         secId: 's1',
-        title: '1. 벽면 및 천장·바닥 시설 점검',
+        title: '1. 벽면 및 천장·바닥',
         groups: [
           {
             subTitle: '① 페인트 및 누수',
             items: [
-              { id: 's1_1_1', label: '벽면·천장 누수 흔적 유무', presets: ['벽면 누수 흔적', '천장 누수 흔적'] },
-              { id: 's1_1_2', label: '누수로 인한 얼룩·변색·페인트 벗겨짐', presets: ['누수 얼룩/변색', '페인트 벗겨짐'] }
+              { id: 's1_1_1', label: '벽면 및 천장 누수 흔적 유무' },
+              { id: 's1_1_2', label: '누수로 인한 얼룩·변색·페인트 벗겨짐' }
             ]
           },
           {
             subTitle: '② 블라인드',
-            note: '※ 블라인드가 설치된 호실에 한해 점검 (미설치 호실은 우측 체크)',
+            note: '※ 블라인드가 설치된 호실에 한해 점검',
             allowNA: true,
             items: [
-              { id: 's1_2_1', label: '신관·구관 거실 블라인드 설치 여부', presets: ['거실 블라인드 미설치/탈락'] },
-              { id: 's1_2_2', label: '블라인드 파손 여부', presets: ['블라인드 날개 파손', '상단 레일 파손'] },
-              { id: 's1_2_3', label: '작동 및 여닫힘 상태', presets: ['줄 꼬임/작동 불량', '여닫힘 뻑뻑함'] },
-              { id: 's1_2_4', label: '고장 여부', presets: ['높낮이 고정 고장'] }
+              { id: 's1_2_1', label: '신관 및 구관 거실 블라인드 설치 여부' },
+              { id: 's1_2_2', label: '블라인드 파손 여부' },
+              { id: 's1_2_3', label: '블라인드 작동 및 여닫힘 상태' },
+              { id: 's1_2_4', label: '블라인드 고장 여부' }
             ]
           },
           {
             subTitle: '③ 천장(택스)',
             items: [
-              { id: 's1_3_1', label: '천장 타일(택스) 갈라짐 여부', presets: ['택스 갈라짐'] },
-              { id: 's1_3_2', label: '천장 타일 파손 및 부서짐 여부', presets: ['택스 들뜸/파손', '택스 부서짐'] },
-              { id: 's1_3_3', label: '천장 타일 구멍 유무', presets: ['택스 구멍 있음'] },
-              { id: 's1_3_4', label: '천장 타일 누락 여부', presets: ['택스 타일 누락'] },
-              { id: 's1_3_5', label: '그 외 천장 이상 여부', presets: ['천장 몰딩 들뜸/오염'] }
+              { id: 's1_3_1', label: '천장 타일(택스) 갈라짐 여부' },
+              { id: 's1_3_2', label: '천장 타일 파손 및 부숴짐 여부' },
+              { id: 's1_3_3', label: '천장 타일 구멍 유무' },
+              { id: 's1_3_4', label: '천장 타일 누락 여부' },
+              { id: 's1_3_5', label: '그 외 천장 이상 여부' }
             ]
           },
           {
             subTitle: '④ 바닥',
             items: [
-              { id: 's1_4_1', label: '바닥 튀어나옴·들뜸 여부', presets: ['장판/마루 들뜸', '바닥 돌출'] },
-              { id: 's1_4_2', label: '바닥 깨짐 및 파손 여부', presets: ['바닥 찢어짐/파손', '타일 깨짐'] }
+              { id: 's1_4_1', label: '바닥 튀어나옴 및 들뜸 여부' },
+              { id: 's1_4_2', label: '바닥 깨짐 및 파손 여부' }
             ]
           }
         ]
       },
       {
         secId: 's2',
-        title: '2. 가구 및 비품 점검',
+        title: '2. 가구 및 비품',
         groups: [
           {
             subTitle: '① 서랍(사물함)',
             items: [
-              { id: 's2_1_1', label: '서랍·사물함 잠금장치 작동 여부', presets: ['잠금장치 고장/파손'] },
-              { id: 's2_1_2', label: '서랍·사물함 파손 여부', presets: ['서랍 외관 파손', '레일 이탈'] },
-              { id: 's2_1_3', label: '각 칸 정상 여닫힘 여부', presets: ['서랍 문 안 닫힘/걸림'] }
+              { id: 's2_1_1', label: '서랍 및 사물함 잠금장치 작동 여부' },
+              { id: 's2_1_2', label: '서랍 및 사물함 파손 여부' },
+              { id: 's2_1_3', label: '각 칸 정상 열림/닫힘 여부' }
             ]
           },
           {
             subTitle: '② 의자',
             items: [
-              { id: 's2_2_1', label: '의자 바퀴 파손 여부', presets: ['바퀴 빠짐/파손'] },
-              { id: 's2_2_2', label: '의자 손잡이 파손 여부', presets: ['팔걸이 손잡이 파손/흔들림'] },
-              { id: 's2_2_3', label: '의자 등받이 파손 여부', presets: ['등받이 파손/고정 불량'] },
-              { id: 's2_2_4', label: '의자 좌판(바닥판) 파손 여부', presets: ['좌판 깨짐/시트 훼손'] }
+              { id: 's2_2_1', label: '의자 바퀴 파손 여부' },
+              { id: 's2_2_2', label: '의자 손잡이 파손 여부' },
+              { id: 's2_2_3', label: '의자 등받이 파손 여부' },
+              { id: 's2_2_4', label: '의자 좌판(바닥판) 파손 여부' }
             ]
           },
           {
             subTitle: '③ 옷장',
             items: [
-              { id: 's2_3_1', label: '옷장 손잡이 파손 여부', presets: ['옷장 손잡이 파손/탈락'] },
-              { id: 's2_3_2', label: '옷장 내부 바구니 유무 확인', presets: ['내부 바구니 누락/파손'] },
-              { id: 's2_3_3', label: '옷장 경첩 손상 여부', presets: ['경첩 파손/나사 풀림'] },
-              { id: 's2_3_4', label: '옷장 문 파손 여부', presets: ['옷장 문짝 파손/틀어짐'] }
+              { id: 's2_3_1', label: '옷장 손잡이 파손 여부' },
+              { id: 's2_3_2', label: '옷장 내부 바구니 유무 확인' },
+              { id: 's2_3_3', label: '옷장 경첩 손상 여부' },
+              { id: 's2_3_4', label: '옷장 문 파손 여부' }
             ]
           },
           {
             subTitle: '④ 신발장',
             items: [
-              { id: 's2_4_1', label: '신발장 전체 파손 및 손상 여부', presets: ['신발장 문/경첩 파손', '선반 파손'] }
+              { id: 's2_4_1', label: '신발장 전체 파손 및 손상 여부' }
             ]
           }
         ]
       },
       {
         secId: 's3',
-        title: '3. 조명 시설 점검',
+        title: '3. 조명 시설',
         groups: [
           {
-            subTitle: '① 구역별 조명 (정상 점등 · 깜빡임 · 밝기 저하 확인)',
-            note: '※ 각 구역 조명이 정상 켜지는지, 깜빡이거나 밝기가 지나치게 약하지 않은지 확인하세요.',
+            subTitle: '① 구역별 조명 (정상 점등 · 깜빡임 · 밝기 적정 여부)',
+            note: '※ 정상 점등, 깜빡임 현상, 밝기 저하 여부를 함께 확인하세요.',
             items: [
-              { id: 's3_1_room', label: '방 조명', presets: ['점등 불량(안 켜짐)', '형광등 깜빡임', '밝기 지나치게 약함'] },
-              { id: 's3_1_living', label: '거실 조명', presets: ['점등 불량(안 켜짐)', '형광등 깜빡임', '밝기 지나치게 약함'] },
-              { id: 's3_1_toilet', label: '화장실 조명', presets: ['점등 불량(안 켜짐)', '형광등 깜빡임', '밝기 지나치게 약함'] },
-              { id: 's3_1_bath', label: '욕실 조명', presets: ['점등 불량(안 켜짐)', '형광등 깜빡임', '밝기 지나치게 약함'] },
-              { id: 's3_1_veranda', label: '베란다 조명', presets: ['점등 불량(안 켜짐)', '형광등 깜빡임', '밝기 지나치게 약함'] },
-              { id: 's3_1_sensor', label: '신관 센서등', highlightNew: true, presets: ['센서 감지 불량', '점등 안 됨', '계속 켜져 있음'] },
-              { id: 's3_1_hall', label: '복도 조명', presets: ['점등 불량(안 켜짐)', '형광등 깜빡임', '밝기 지나치게 약함'] }
+              { id: 's3_1_room', label: '방 조명 (점등·깜빡임·밝기)' },
+              { id: 's3_1_living', label: '거실 조명 (점등·깜빡임·밝기)' },
+              { id: 's3_1_toilet', label: '화장실 조명 (점등·깜빡임·밝기)' },
+              { id: 's3_1_bath', label: '욕실 조명 (점등·깜빡임·밝기)' },
+              { id: 's3_1_veranda', label: '베란다 조명 (점등·깜빡임·밝기)' },
+              { id: 's3_1_sensor', label: '신관 센서등 (점등·깜빡임·밝기)', highlightNew: true },
+              { id: 's3_1_hall', label: '복도 조명 (점등·깜빡임·밝기)' }
             ]
           }
         ]
       },
       {
         secId: 's4',
-        title: '4. 냉방 및 화장실 시설 점검',
+        title: '4. 냉방 및 화장실',
         groups: [
           {
             subTitle: '① 에어컨',
             items: [
-              { id: 's4_1_1', label: '에어컨 전원 정상 점등 여부', presets: ['전원 안 켜짐/리모컨 불량'] },
-              { id: 's4_1_2', label: '냉방 기능 정상 작동 여부', presets: ['냉방 안 됨(미지근한 바람)', '누수 발생'] },
-              { id: 's4_1_3', label: '작동 중 이상 소음 발생 여부', presets: ['실내기 이상 소음/진동'] }
+              { id: 's4_1_1', label: '에어컨 전원 정상 점등 여부' },
+              { id: 's4_1_2', label: '냉방 기능 정상 작동 여부' },
+              { id: 's4_1_3', label: '작동 중 이상 소음 발생 여부' }
             ]
           },
           {
             subTitle: '② 화장실 및 샤워실',
             items: [
-              { id: 's4_2_1', label: '비누 받침대 설치·비치 여부', presets: ['비누 받침대 누락/파손'] },
-              { id: 's4_2_2', label: '세면대 물 원활 배수 여부', presets: ['세면대 배수 막힘/느림', '하부 누수'] },
-              { id: 's4_2_3', label: '변기 정상 작동 여부', presets: ['물 안 내려감/레버 고장', '물 계속 흐름'] },
-              { id: 's4_2_4', label: '샤워부스 바닥 원활 배수 여부', presets: ['샤워부스 배수구 막힘/역류'] },
-              { id: 's4_2_5', label: '샤워기 물 정상 출수 여부', presets: ['샤워기 헤드/호스 누수', '수압 약함'] },
-              { id: 's4_2_6', label: '샤워부스 받침대 파손 여부', presets: ['선반/받침대 파손 및 탈락'] },
-              { id: 's4_2_7', label: '샤워부스 문 정상 여닫힘 여부', presets: ['샤워부스 문 이탈/닫힘 불량', '손잡이 파손'] }
+              { id: 's4_2_1', label: '비누 받침대 설치 및 비치 여부' },
+              { id: 's4_2_2', label: '세면대 물 원활 배수 여부' },
+              { id: 's4_2_3', label: '변기 정상 작동(물내림) 여부' },
+              { id: 's4_2_4', label: '샤워부스 바닥 물 원활 배수 여부' },
+              { id: 's4_2_5', label: '샤워기 물 정상 출수/수압 여부' },
+              { id: 's4_2_6', label: '샤워부스 받침대 파손 여부' },
+              { id: 's4_2_7', label: '샤워부스 문 정상 여닫힘 여부' }
             ]
           }
         ]
       },
       {
         secId: 's5',
-        title: '5. 전기용품 및 생활 비품 점검',
+        title: '5. 전기용품 및 생활 비품',
         groups: [
           {
             subTitle: '① 멀티탭',
             note: '※ 멀티탭이 2개 이상 비치된 호실은 1개만 남기고 회수해 주세요.',
-            extraCheck: { key: 'multitapCollected', label: '초과 비치된 멀티탭 회수 완료 (책상당 1개 기준)' },
+            extraCheck: { key: 'multitapCollected', label: '초과 비치 멀티탭 회수 완료 (책상당 1개 기준)' },
             items: [
-              { id: 's5_1_1', label: '각 책상마다 멀티탭 1개씩 비치 여부', presets: ['멀티탭 수량 부족', '초과 비치(회수 필요)'] },
-              { id: 's5_1_2', label: '멀티탭 전원 표시등 점등 여부', presets: ['전원 스위치 표시등 불량'] },
-              { id: 's5_1_3', label: '멀티탭 정상 작동 여부', presets: ['접촉 불량/전원 차단됨'] }
+              { id: 's5_1_1', label: '각 책상마다 멀티탭 1개씩 비치 여부' },
+              { id: 's5_1_2', label: '멀티탭 전원 표시등 점등 여부' },
+              { id: 's5_1_3', label: '멀티탭 정상 작동 여부' }
             ]
           },
           {
             subTitle: '② 건조기',
             note: '※ 건조기가 2개 이상 비치된 호실은 1개만 남기고 회수해 주세요.',
-            extraCheck: { key: 'dryerCollected', label: '초과 비치된 건조기 회수 완료 (호실당 1개 기준)' },
+            extraCheck: { key: 'dryerCollected', label: '초과 비치 건조기 회수 완료 (호실당 1개 기준)' },
             items: [
-              { id: 's5_2_1', label: '각 호실마다 건조기 1개 비치 여부', presets: ['건조기 미비치(부족)', '2개 이상 초과 비치(회수 필요)', '건조기 파손'] }
+              { id: 's5_2_1', label: '각 호실마다 건조기 1개 비치 여부' }
             ]
           }
         ]
       },
       {
         secId: 's6',
-        title: '6. 인터넷 및 통신 시설 점검',
+        title: '6. 인터넷 및 통신',
         groups: [
           {
             subTitle: '① 인터넷(Wi-Fi)',
-            note: '※ Wi-Fi 이름이 호실 번호가 아닌 공유기 고유번호로 설정된 경우도 있으므로 함께 확인해 주세요.',
-            extraInput: { key: 'routerMemo', label: '공유기 고유번호/SSID', placeholder: '필요 시 공유기 고유번호 메모' },
+            note: '※ Wi-Fi 이름이 호실 번호가 아닌 공유기 고유번호로 설정된 경우도 함께 확인하세요.',
+            extraInput: { key: 'routerMemo', label: '공유기 고유번호', placeholder: '필요 시 공유기 고유번호 입력' },
             items: [
-              { id: 's6_1_1', label: 'Wi-Fi 연결 정상 여부', presets: ['Wi-Fi 신호 안 잡힘/연결 불가'] },
-              { id: 's6_1_2', label: '인터넷 사용 원활 여부', presets: ['인터넷 연결됨(데이터 안 됨)', '속도 극심 저하'] },
-              { id: 's6_1_3', label: '공유기 고유번호와 호실 정보 일치 여부', presets: ['공유기 위치 불일치/미비치'] }
+              { id: 's6_1_1', label: 'Wi-Fi 연결 정상 여부' },
+              { id: 's6_1_2', label: '인터넷 사용 원활 여부' },
+              { id: 's6_1_3', label: '공유기 고유번호와 호실 정보 일치 여부' }
             ]
           }
         ]
       },
       {
         secId: 's7',
-        title: '7. 창문 및 방충망 점검',
+        title: '7. 창문 및 방충망',
         groups: [
           {
             subTitle: '① 방충망',
-            note: '※ 신관(5·6동)의 경우 창문 6개 기준 방충망 총 3개가 비치되어 있는 것이 정상입니다.',
-            newBuildingBadge: '신관(5·6동) 기준: 창문 6개 중 방충망 3개 비치 정상',
+            note: '※ 신관의 경우 창문 6개 기준 방충망 총 3개가 비치되어 있는 것이 정상입니다.',
+            newBuildingBadge: '신관 기준: 창문 6개 중 방충망 3개 정상',
             items: [
-              { id: 's7_1_1', label: '방충망 설치 및 비치 여부 (신관 3개 기준)', presets: ['방충망 수량 부족/이탈'] },
-              { id: 's7_1_2', label: '방충망 파손 여부', presets: ['방충망 틀/잠금장치 파손'] },
-              { id: 's7_1_3', label: '방충망 구멍 유무', presets: ['방충망 찢어짐/구멍 있음'] },
-              { id: 's7_1_4', label: '방충망 정상 여닫힘 여부', presets: ['레일 이탈/여닫힘 불량'] }
+              { id: 's7_1_1', label: '방충망 설치 및 비치 여부 (신관 3개 기준)' },
+              { id: 's7_1_2', label: '방충망 파손 여부' },
+              { id: 's7_1_3', label: '방충망 구멍 유무' },
+              { id: 's7_1_4', label: '방충망 정상 여닫힘 여부' }
             ]
           }
         ]
@@ -396,25 +438,25 @@
           {
             subTitle: '① 커튼',
             items: [
-              { id: 's8_1_1', label: '커튼 정상 여닫힘 여부', presets: ['커튼 레일 걸림/이탈'] },
-              { id: 's8_1_2', label: '커튼 원단 손상 및 찢어짐 여부', presets: ['원단 찢어짐/훼손'] },
-              { id: 's8_1_3', label: '커튼 고리 파손 여부', presets: ['커튼 고리/핀 파손 및 누락'] },
-              { id: 's8_1_4', label: '커튼 오염 및 얼룩 여부', presets: ['심한 오염/얼룩 세탁 필요'] }
+              { id: 's8_1_1', label: '커튼 정상 여닫힘 여부' },
+              { id: 's8_1_2', label: '커튼 원단 손상 및 찢어짐 여부' },
+              { id: 's8_1_3', label: '커튼 고리 파손 여부' },
+              { id: 's8_1_4', label: '커튼 오염 및 얼룩 여부' }
             ]
           }
         ]
       },
       {
         secId: 's9',
-        title: '9. 청소 상태 점검',
+        title: '9. 청소 상태',
         groups: [
           {
             subTitle: '① 호실 및 공용 비품 청소 상태',
-            note: '※ 눈에 보이는 먼지, 오염 및 음식물 찌꺼기 등이 남아 있지 않은지 확인해 주세요.',
+            note: '※ 눈에 보이는 먼지, 오염 및 음식물 찌꺼기 등이 남아 있지 않은지 확인하세요.',
             items: [
-              { id: 's9_1_1', label: '방 내부 청소 상태', presets: ['바닥 먼지/머리카락 다수', '쓰레기 미수거', '책상/가구 오염'] },
-              { id: 's9_1_2', label: '냉장고 내부 청소 상태', presets: ['음식물 찌꺼기 방치', '선반 오염/악취'] },
-              { id: 's9_1_3', label: '전자레인지 내부 청소 상태', presets: ['내부 음식물 튐/오염', '유리판 오염'] }
+              { id: 's9_1_1', label: '방 내부 청소 상태' },
+              { id: 's9_1_2', label: '냉장고 내부 청소 상태' },
+              { id: 's9_1_3', label: '전자레인지 내부 청소 상태' }
             ]
           }
         ]
@@ -438,29 +480,23 @@
     });
 
     // =========================================================================
-    // 3. 상태 관리 및 LocalStorage 영속성
+    // 3. 상태 관리 (LocalStorage 자동 영구 저장)
     // =========================================================================
-    const STORAGE_KEY = 'seongbin_dorm_298_v1';
+    const STORAGE_KEY = 'seongbin_dorm_mobile_v2';
 
     let state = {
-      activeTab: 'overview', // 'overview' | '1동' | '2동' | '3동' | '4동' | '5동' | '6동'
-      selectedRoomNum: null, // null이면 동 호실 그리드 표시, 호실번호면 해당 호실 점검 시트 표시
+      activeTab: 'overview', // 'overview' | '1동' | '2동' | '3동' | '4동' | '5동' | '6동' | 'issues'
+      selectedRoomNum: null,
       floorFilter: 'all',
       searchQuery: '',
       statusFilter: 'all', // 'all' | 'unchecked' | 'normal' | 'issue'
-      overviewFilterBuilding: 'all',
-      // records[roomNum] = {
-      //   inspected: boolean,
-      //   checks: { [itemId]: { status: 'normal'|'issue', symptom: string, action: string } },
-      //   extras: { blindNA: bool, multitapCollected: bool, dryerCollected: bool, routerMemo: string },
-      //   sec10: { facility: string, symptom: string, action: string, photoData: string, photoChecked: bool }
-      // }
+      issueFilterBuilding: 'all',
       records: {}
     };
 
     function loadState() {
       try {
-        const saved = localStorage.getItem(STORAGE_KEY);
+        const saved = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('seongbin_dorm_298_v1');
         if (saved) {
           const parsed = JSON.parse(saved);
           state = { ...state, ...parsed };
@@ -474,7 +510,7 @@
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       } catch (e) {
-        showToast('저장 공간이 부족합니다. 사진 용량을 줄이거나 백업해 주세요.', 'error');
+        showToast('저장 공간 부족: 사진 용량을 줄이거나 백업해 주세요.', 'error');
       }
     }
 
@@ -490,7 +526,6 @@
       return state.records[roomNum];
     }
 
-    // 호실 상태 판별: 'unchecked' | 'normal' | 'issue'
     function getRoomStatus(roomNum) {
       const rec = state.records[roomNum];
       if (!rec) return { status: 'unchecked', issueCount: 0 };
@@ -525,58 +560,90 @@
     }
 
     // =========================================================================
-    // 4. UI 렌더링 컨트롤러
+    // 4. 메인 렌더링 컨트롤러
     // =========================================================================
     function renderAll() {
-      renderBuildingTabs();
-      const footer = document.getElementById('stickyRoomFooter');
-      if (state.activeTab !== 'overview' && state.selectedRoomNum) {
-        footer.classList.remove('hidden');
+      const isRoomView = !!(state.selectedRoomNum && ROOM_MAP[state.selectedRoomNum]);
+      const defaultHeader = document.getElementById('defaultHeaderBar');
+      const roomHeader = document.getElementById('roomHeaderBar');
+      const buildingGridNav = document.getElementById('buildingGridNav');
+      const stickyFooter = document.getElementById('stickyRoomFooter');
+
+      if (isRoomView) {
+        defaultHeader.classList.add('hidden');
+        roomHeader.classList.remove('hidden');
+        buildingGridNav.classList.add('hidden');
+        stickyFooter.classList.remove('hidden');
         renderRoomInspectionSheet(state.selectedRoomNum);
       } else {
-        footer.classList.add('hidden');
+        defaultHeader.classList.remove('hidden');
+        roomHeader.classList.add('hidden');
+        buildingGridNav.classList.remove('hidden');
+        stickyFooter.classList.add('hidden');
+        renderBuildingTabs();
+
         if (state.activeTab === 'overview') {
           renderOverviewDashboard();
+        } else if (state.activeTab === 'issues') {
+          renderIssuesListView();
         } else {
           renderBuildingGrid(state.activeTab);
         }
       }
     }
 
+    // 4열 그리드 네비게이션 (8개 버튼 한눈에 표시 · 잘림 없음)
     function renderBuildingTabs() {
       const nav = document.getElementById('buildingTabs');
       const totalDone = ALL_ROOMS.filter(r => getRoomStatus(r.roomNum).status !== 'unchecked').length;
+      const totalPct = Math.round((totalDone / ALL_ROOMS.length) * 100);
+      const totalDefects = collectAllDefects().length;
 
-      let html = `
-        <button onclick="switchTab('overview')" class="px-3 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap transition shrink-0 ${
-          state.activeTab === 'overview'
-            ? 'bg-slate-900 text-white shadow-sm'
-            : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
-        }">
-          📊 전체현황 (${totalDone}/298)
-        </button>
-      `;
+      const tabs = [
+        {
+          id: 'overview',
+          label: `전체(${totalPct}%)`,
+          sub: `${totalDone}/298`,
+          activeClass: 'bg-slate-900 text-white border-slate-900',
+          inactiveClass: 'bg-white text-slate-800 border-slate-200 hover:bg-slate-100'
+        },
+        ...BUILDING_CONFIG.map(b => {
+          const st = getBuildingStats(b.id);
+          return {
+            id: b.id,
+            label: b.name,
+            sub: `${st.completed}/${st.total}`,
+            issueBadge: st.issue > 0 ? st.issue : 0,
+            activeClass: b.isNew ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-slate-800 text-white border-slate-800',
+            inactiveClass: 'bg-white text-slate-800 border-slate-200 hover:bg-slate-100'
+          };
+        }),
+        {
+          id: 'issues',
+          label: '이상목록',
+          sub: `${totalDefects}건`,
+          issueBadge: totalDefects > 0 ? totalDefects : 0,
+          activeClass: 'bg-rose-600 text-white border-rose-600',
+          inactiveClass: totalDefects > 0 ? 'bg-rose-50 text-rose-800 border-rose-200' : 'bg-white text-slate-700 border-slate-200'
+        }
+      ];
 
-      BUILDING_CONFIG.forEach(b => {
-        const st = getBuildingStats(b.id);
-        const isActive = state.activeTab === b.id;
-        html += `
-          <button onclick="switchTab('${b.id}')" class="px-3 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap transition shrink-0 flex items-center gap-1.5 ${
-            isActive
-              ? (b.isNew ? 'bg-indigo-600 text-white shadow-sm' : 'bg-slate-800 text-white shadow-sm')
-              : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+      nav.innerHTML = tabs.map(t => {
+        const isActive = state.activeTab === t.id;
+        return `
+          <button onclick="switchTab('${t.id}')" class="h-10 px-1 rounded-xl border text-center flex flex-col items-center justify-center leading-none transition active:scale-95 relative ${
+            isActive ? t.activeClass + ' shadow-sm' : t.inactiveClass
           }">
-            <span>${b.name} (${st.completed}/${st.total})</span>
-            ${st.issue > 0 ? `<span class="px-1.5 py-0.2 rounded-full text-[10px] ${isActive ? 'bg-rose-500 text-white' : 'bg-rose-100 text-rose-700'}">!${st.issue}</span>` : ''}
+            <span class="text-xs font-extrabold whitespace-nowrap">${t.label}</span>
+            <span class="text-[10px] font-bold mt-0.5 whitespace-nowrap ${isActive ? 'opacity-90' : 'text-slate-400'}">${t.sub}</span>
+            ${t.issueBadge && !isActive ? `<span class="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-rose-500"></span>` : ''}
           </button>
         `;
-      });
-
-      nav.innerHTML = html;
+      }).join('');
     }
 
     // -------------------------------------------------------------------------
-    // 뷰 A: 전체현황 / 이상내역 통합 대시보드
+    // 뷰 A: 전체현황 대시보드
     // -------------------------------------------------------------------------
     function renderOverviewDashboard() {
       const container = document.getElementById('mainContainer');
@@ -590,79 +657,65 @@
         if (st.status === 'issue') totalIssueRooms++;
       });
       const pct = Math.round((totalCompleted / ALL_ROOMS.length) * 100);
-
-      const allDefects = collectAllDefects().filter(d =>
-        state.overviewFilterBuilding === 'all' || d.buildingId === state.overviewFilterBuilding
-      );
+      const totalDefectCount = collectAllDefects().length;
 
       let html = `
-        <!-- 전체 298실 요약 카드 -->
-        <section class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-          <div class="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-sm">
-            <div class="text-xs font-bold text-slate-500">전체 점검 진행률</div>
-            <div class="mt-1 flex items-baseline justify-between">
-              <span class="text-2xl font-extrabold text-slate-900">${totalCompleted}<span class="text-sm font-bold text-slate-400">/298</span></span>
-              <span class="text-xs font-extrabold text-indigo-600">${pct}%</span>
-            </div>
-            <div class="w-full h-1.5 bg-slate-100 rounded-full mt-2 overflow-hidden">
-              <div class="h-full bg-indigo-600 rounded-full" style="width:${pct}%"></div>
-            </div>
+        <!-- 핵심 수치 4칸 요약 -->
+        <section class="grid grid-cols-4 gap-1.5">
+          <div class="bg-white rounded-2xl p-2.5 border border-slate-200 text-center">
+            <div class="text-[11px] font-bold text-slate-500 whitespace-nowrap">진행률</div>
+            <div class="text-base sm:text-lg font-extrabold text-indigo-600 mt-0.5 whitespace-nowrap">${pct}%</div>
+            <div class="text-[10px] font-bold text-slate-400 whitespace-nowrap">${totalCompleted}/298</div>
           </div>
-          <div class="bg-white rounded-2xl p-3.5 border border-emerald-200 shadow-sm">
-            <div class="text-xs font-bold text-emerald-700">정상 완료 호실</div>
-            <div class="mt-1 flex items-baseline justify-between">
-              <span class="text-2xl font-extrabold text-emerald-600">${totalNormal}</span>
-              <span class="text-xs font-semibold text-emerald-600">호실</span>
-            </div>
+          <div class="bg-white rounded-2xl p-2.5 border border-emerald-200 text-center">
+            <div class="text-[11px] font-bold text-emerald-700 whitespace-nowrap">정상완료</div>
+            <div class="text-base sm:text-lg font-extrabold text-emerald-600 mt-0.5 whitespace-nowrap">${totalNormal}</div>
+            <div class="text-[10px] font-bold text-emerald-600/80 whitespace-nowrap">호실</div>
           </div>
-          <div class="bg-white rounded-2xl p-3.5 border border-rose-200 shadow-sm">
-            <div class="text-xs font-bold text-rose-700">이상 발견 호실</div>
-            <div class="mt-1 flex items-baseline justify-between">
-              <span class="text-2xl font-extrabold text-rose-600">${totalIssueRooms}</span>
-              <span class="text-xs font-bold text-rose-500">총 ${collectAllDefects().length}건</span>
-            </div>
+          <div onclick="switchTab('issues')" class="cursor-pointer bg-white rounded-2xl p-2.5 border border-rose-200 text-center active:scale-95 transition">
+            <div class="text-[11px] font-bold text-rose-700 whitespace-nowrap">이상호실</div>
+            <div class="text-base sm:text-lg font-extrabold text-rose-600 mt-0.5 whitespace-nowrap">${totalIssueRooms}</div>
+            <div class="text-[10px] font-bold text-rose-500 whitespace-nowrap">총 ${totalDefectCount}건</div>
           </div>
-          <div class="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-sm">
-            <div class="text-xs font-bold text-slate-500">미점검 잔여 호실</div>
-            <div class="mt-1 flex items-baseline justify-between">
-              <span class="text-2xl font-extrabold text-slate-700">${298 - totalCompleted}</span>
-              <span class="text-xs font-semibold text-slate-400">남음</span>
-            </div>
+          <div class="bg-white rounded-2xl p-2.5 border border-slate-200 text-center">
+            <div class="text-[11px] font-bold text-slate-500 whitespace-nowrap">미점검</div>
+            <div class="text-base sm:text-lg font-extrabold text-slate-700 mt-0.5 whitespace-nowrap">${298 - totalCompleted}</div>
+            <div class="text-[10px] font-bold text-slate-400 whitespace-nowrap">남음</div>
           </div>
         </section>
 
-        <!-- 1~6동 동별 진행률 바 그리드 -->
-        <section class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+        <!-- 1~6동 동별 진행 카드 -->
+        <section class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm space-y-2.5">
           <div class="flex items-center justify-between">
-            <h2 class="text-sm sm:text-base font-extrabold text-slate-900">🏢 1~6동 동별 점검 현황 (클릭 시 해당 동 이동)</h2>
-            <span class="text-[11px] font-semibold text-slate-400">구관 154실 · 신관 144실</span>
+            <h2 class="text-sm font-extrabold text-slate-900 whitespace-nowrap">🏢 동별 점검 현황 (터치 시 이동)</h2>
+            <span class="text-[11px] font-bold text-slate-400 whitespace-nowrap">구관 154 · 신관 144</span>
           </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+          <div class="grid grid-cols-2 gap-2">
       `;
 
       BUILDING_CONFIG.forEach(b => {
         const st = getBuildingStats(b.id);
         const bPct = Math.round((st.completed / st.total) * 100);
         html += `
-          <div onclick="switchTab('${b.id}')" class="cursor-pointer rounded-xl border ${b.isNew ? 'border-indigo-200 hover:border-indigo-400 bg-indigo-50/20' : 'border-slate-200 hover:border-slate-400 bg-slate-50/50'} p-3 transition">
-            <div class="flex items-center justify-between">
-              <div class="flex items-center gap-1.5">
-                <span class="text-sm font-extrabold text-slate-900">${b.name}</span>
-                <span class="text-[11px] px-1.5 py-0.5 rounded font-bold ${b.isNew ? 'bg-indigo-100 text-indigo-800' : 'bg-slate-200 text-slate-700'}">
-                  ${b.isNew ? '신관' : '구관'}·${b.gender}
+          <button onclick="switchTab('${b.id}')" class="text-left rounded-xl border ${b.isNew ? 'border-indigo-200 bg-indigo-50/30' : 'border-slate-200 bg-slate-50/60'} p-3 active:scale-95 transition">
+            <div class="flex items-center justify-between gap-1">
+              <div class="flex items-center gap-1">
+                <span class="text-sm font-extrabold text-slate-900 whitespace-nowrap">${b.name}</span>
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-extrabold whitespace-nowrap ${b.isNew ? 'bg-indigo-100 text-indigo-800' : 'bg-slate-200 text-slate-700'}">
+                  ${b.complex}·${b.gender}
                 </span>
               </div>
-              <span class="text-xs font-extrabold text-slate-700">${st.completed}/${st.total} (${bPct}%)</span>
+              <span class="text-xs font-extrabold text-slate-700 whitespace-nowrap">${bPct}%</span>
             </div>
-            <div class="w-full h-2 bg-slate-200 rounded-full mt-2 overflow-hidden">
-              <div class="h-full ${b.isNew ? 'bg-indigo-600' : 'bg-emerald-600'} rounded-full transition-all" style="width:${bPct}%"></div>
+            <div class="w-full h-1.5 bg-slate-200 rounded-full mt-2 overflow-hidden">
+              <div class="h-full ${b.isNew ? 'bg-indigo-600' : 'bg-emerald-600'} rounded-full" style="width:${bPct}%"></div>
             </div>
-            <div class="mt-2 flex items-center justify-between text-[11px] font-bold">
+            <div class="mt-2 flex items-center justify-between text-[11px] font-bold whitespace-nowrap">
               <span class="text-emerald-700">정상 ${st.normal}</span>
               <span class="${st.issue > 0 ? 'text-rose-600' : 'text-slate-400'}">이상 ${st.issue}</span>
-              <span class="text-slate-500">미점검 ${st.unchecked}</span>
+              <span class="text-slate-500">${st.completed}/${st.total}</span>
             </div>
-          </div>
+          </button>
         `;
       });
 
@@ -670,53 +723,55 @@
           </div>
         </section>
 
-        <!-- 전체 호실 이상 및 특이사항 집계표 -->
-        <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-          <div class="px-4 py-3 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-2">
+        <!-- 빠른 사용 가이드 -->
+        <section class="bg-slate-800 text-white rounded-2xl p-3.5 text-xs space-y-1.5 leading-relaxed">
+          <div class="font-extrabold text-amber-400">💡 현장 초고속 점검 팁</div>
+          <p>• 특이사항이 없는 호실은 상단 우측 <strong>[⚡ 전체 정상]</strong> 후 하단 <strong>[💾 저장 후 다음 호실 ▶]</strong>만 누르세요.</p>
+          <p>• 파손·이상 발견 시 <strong>[이상]</strong>을 누르면 <strong>원터치 퀵태그</strong>와 <strong>카메라 촬영</strong> 창이 즉시 열립니다.</p>
+        </section>
+      `;
+
+      container.innerHTML = html;
+    }
+
+    // -------------------------------------------------------------------------
+    // 뷰 B: 이상목록 전용 탭
+    // -------------------------------------------------------------------------
+    function renderIssuesListView() {
+      const container = document.getElementById('mainContainer');
+      const allDefects = collectAllDefects().filter(d =>
+        state.issueFilterBuilding === 'all' || d.buildingId === state.issueFilterBuilding
+      );
+
+      let html = `
+        <section class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm space-y-3">
+          <div class="flex items-center justify-between gap-2">
             <div>
-              <h2 class="text-sm sm:text-base font-extrabold">🚨 발견된 이상 및 특이사항 전체 내역 (${allDefects.length}건)</h2>
-              <p class="text-[11px] text-slate-300">호실 클릭 시 해당 호실 점검표로 즉시 이동합니다.</p>
+              <h2 class="text-sm sm:text-base font-extrabold text-slate-900 whitespace-nowrap">🚨 이상 및 특이사항 목록 (${allDefects.length}건)</h2>
+              <p class="text-[11px] text-slate-500">항목을 터치하면 해당 호실 점검표로 바로 이동합니다.</p>
             </div>
-            <div class="flex items-center gap-1.5">
-              <select onchange="setOverviewBuildingFilter(this.value)" class="h-8 px-2.5 rounded-lg bg-slate-800 border border-slate-700 text-white text-xs font-bold">
-                <option value="all" ${state.overviewFilterBuilding === 'all' ? 'selected' : ''}>전체 동 (1~6동)</option>
-                ${BUILDING_CONFIG.map(b => `<option value="${b.id}" ${state.overviewFilterBuilding === b.id ? 'selected' : ''}>${b.name}만 보기</option>`).join('')}
-              </select>
-              <button onclick="copyKakaoReport()" class="px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-extrabold">
-                카톡 보고 복사
-              </button>
-            </div>
+            <select onchange="setIssueBuildingFilter(this.value)" class="h-9 px-2.5 rounded-xl border border-slate-300 bg-slate-50 text-xs font-extrabold text-slate-800 shrink-0">
+              <option value="all" ${state.issueFilterBuilding === 'all' ? 'selected' : ''}>전체 동</option>
+              ${BUILDING_CONFIG.map(b => `<option value="${b.id}" ${state.issueFilterBuilding === b.id ? 'selected' : ''}>${b.name}</option>`).join('')}
+            </select>
           </div>
 
-          <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse text-xs sm:text-sm">
-              <thead>
-                <tr class="bg-slate-100 text-slate-700 border-b border-slate-200 font-bold">
-                  <th class="py-2.5 px-3 whitespace-nowrap">동 / 호실</th>
-                  <th class="py-2.5 px-3 whitespace-nowrap">점검 항목</th>
-                  <th class="py-2.5 px-3">이상 증상</th>
-                  <th class="py-2.5 px-3 whitespace-nowrap">조치 필요 사항</th>
-                  <th class="py-2.5 px-3 text-center whitespace-nowrap">사진</th>
-                </tr>
-              </thead>
-              <tbody class="divide-y divide-slate-200">
-                ${allDefects.length === 0 ? `
-                  <tr><td colspan="5" class="py-8 text-center text-slate-400 font-medium">현재 기록된 이상 내역이 없습니다.</td></tr>
-                ` : allDefects.map(d => `
-                  <tr onclick="openRoomFromOverview('${d.buildingId}', '${d.roomNum}')" class="hover:bg-rose-50/40 cursor-pointer">
-                    <td class="py-2.5 px-3 font-extrabold text-slate-900 whitespace-nowrap">
-                      ${d.buildingId} ${d.roomNum}호
-                    </td>
-                    <td class="py-2.5 px-3 font-semibold text-slate-800">${escapeHtml(d.facility)}</td>
-                    <td class="py-2.5 px-3 text-rose-700 font-medium">${escapeHtml(d.symptom || '(상세 미기입)')}</td>
-                    <td class="py-2.5 px-3 font-bold text-slate-700 whitespace-nowrap">${escapeHtml(d.action)}</td>
-                    <td class="py-2.5 px-3 text-center whitespace-nowrap">
-                      ${d.hasPhoto ? '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-extrabold">O</span>' : '<span class="text-slate-400">-</span>'}
-                    </td>
-                  </tr>
-                `).join('')}
-              </tbody>
-            </table>
+          <div class="space-y-2">
+            ${allDefects.length === 0 ? `
+              <div class="py-10 text-center text-xs sm:text-sm text-slate-400 font-semibold">기록된 이상 및 특이사항이 없습니다.</div>
+            ` : allDefects.map(d => `
+              <div onclick="openRoomSheet('${d.roomNum}')" class="cursor-pointer rounded-xl border border-rose-200 bg-rose-50/40 hover:bg-rose-50 p-3 space-y-1 active:scale-[0.99] transition">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-1.5">
+                    <span class="px-2 py-0.5 rounded-md bg-rose-600 text-white text-xs font-extrabold whitespace-nowrap">${d.buildingId} ${d.roomNum}호</span>
+                    <span class="text-xs font-extrabold text-slate-900">${escapeHtml(d.facility)}</span>
+                  </div>
+                  ${d.hasPhoto ? '<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-extrabold whitespace-nowrap">📷 사진O</span>' : ''}
+                </div>
+                <p class="text-xs font-bold text-rose-700">• 증상: ${escapeHtml(d.symptom || '(상세 미기입)')}</p>
+                <p class="text-[11px] font-semibold text-slate-600">• 조치: ${escapeHtml(d.action)}</p>
+              </div>
+            `).join('')}
           </div>
         </section>
       `;
@@ -725,7 +780,7 @@
     }
 
     // -------------------------------------------------------------------------
-    // 뷰 B: 특정 동(1~6동) 층별 필터 & 색상 구분 호실 그리드
+    // 뷰 C: 특정 동(1~6동) 층별 필터 & 3열 호실 버튼 그리드
     // -------------------------------------------------------------------------
     function renderBuildingGrid(buildingId) {
       const container = document.getElementById('mainContainer');
@@ -745,49 +800,49 @@
       }
 
       let html = `
-        <!-- 동 안내 헤더 -->
-        <section class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-2">
-              <h2 class="text-lg sm:text-xl font-extrabold text-slate-900">${bConfig.name} 호실 현황</h2>
-              <span class="px-2.5 py-0.5 rounded-lg text-xs font-extrabold ${bConfig.isNew ? 'bg-indigo-100 text-indigo-800' : 'bg-slate-200 text-slate-800'}">
-                ${bConfig.complex} · ${bConfig.gender}
+        <section class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm space-y-2.5">
+          <!-- 동 타이틀 및 상태 카운트 -->
+          <div class="flex items-center justify-between gap-1">
+            <div class="flex items-center gap-1.5">
+              <h2 class="text-base font-extrabold text-slate-900 whitespace-nowrap">${bConfig.name} 호실</h2>
+              <span class="px-2 py-0.5 rounded-md text-[11px] font-extrabold whitespace-nowrap ${bConfig.isNew ? 'bg-indigo-100 text-indigo-800' : 'bg-slate-200 text-slate-800'}">
+                ${bConfig.complexFull}·${bConfig.gender}
               </span>
             </div>
-            <div class="flex items-center gap-2 text-xs font-bold">
-              <span class="px-2 py-1 rounded-lg bg-slate-100 text-slate-600">미점검 ${stats.unchecked}</span>
-              <span class="px-2 py-1 rounded-lg bg-emerald-100 text-emerald-700">정상 ${stats.normal}</span>
-              <span class="px-2 py-1 rounded-lg bg-rose-100 text-rose-700">이상 ${stats.issue}</span>
+            <div class="flex items-center gap-1 text-[11px] font-extrabold whitespace-nowrap">
+              <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">미 ${stats.unchecked}</span>
+              <span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700">정 ${stats.normal}</span>
+              <span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700">이 ${stats.issue}</span>
             </div>
           </div>
 
-          <!-- 층별 필터 필(Pill) -->
-          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-            <button onclick="setFloorFilter('all')" class="px-3 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap transition ${
-              state.floorFilter === 'all' ? 'bg-slate-900 text-white' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+          <!-- 층별 필터 필 -->
+          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+            <button onclick="setFloorFilter('all')" class="h-8 px-3 rounded-xl text-xs font-extrabold whitespace-nowrap shrink-0 transition ${
+              state.floorFilter === 'all' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700'
             }">
-              전체층 (${bConfig.floors.length * bConfig.roomsPerFloor}실)
+              전체 (${bConfig.floors.length * bConfig.roomsPerFloor})
             </button>
             ${bConfig.floors.map(f => `
-              <button onclick="setFloorFilter('${f}')" class="px-3 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap transition ${
-                String(state.floorFilter) === String(f) ? 'bg-indigo-600 text-white' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+              <button onclick="setFloorFilter('${f}')" class="h-8 px-3 rounded-xl text-xs font-extrabold whitespace-nowrap shrink-0 transition ${
+                String(state.floorFilter) === String(f) ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700'
               }">
                 ${f}층
               </button>
             `).join('')}
           </div>
 
-          <!-- 호실 번호 빠른 검색 & 상태 필터 -->
-          <div class="flex flex-col sm:flex-row gap-2">
-            <input type="text" value="${escapeHtml(state.searchQuery)}" oninput="setSearchQuery(this.value)" placeholder="🔍 호실 번호 검색 (예: 106, 410, 누수, 내빈)" class="flex-1 h-10 px-3.5 rounded-xl border border-slate-300 text-xs sm:text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-            <div class="flex items-center bg-slate-100 p-1 rounded-xl gap-1">
+          <!-- 빠른 검색 & 4상태 탭 -->
+          <div class="space-y-2">
+            <input type="text" value="${escapeHtml(state.searchQuery)}" oninput="setSearchQuery(this.value)" placeholder="🔍 호실 검색 (예: 106, 410, 누수, 내빈)" class="w-full h-9 px-3 rounded-xl border border-slate-300 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <div class="grid grid-cols-4 bg-slate-100 p-1 rounded-xl gap-1">
               ${[
                 { key: 'all', label: '전체' },
                 { key: 'unchecked', label: '미점검' },
                 { key: 'normal', label: '정상' },
                 { key: 'issue', label: '이상' }
               ].map(tab => `
-                <button onclick="setStatusFilter('${tab.key}')" class="flex-1 sm:flex-none px-3 py-1.5 rounded-lg text-xs font-extrabold transition ${
+                <button onclick="setStatusFilter('${tab.key}')" class="h-7 rounded-lg text-xs font-extrabold whitespace-nowrap transition ${
                   state.statusFilter === tab.key ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
                 }">
                   ${tab.label}
@@ -797,34 +852,34 @@
           </div>
         </section>
 
-        <!-- 컬러 코딩 호실 버튼 그리드 -->
-        <section class="bg-white rounded-2xl border border-slate-200 p-3.5 sm:p-4 shadow-sm">
+        <!-- 호실 버튼 3열 그리드 -->
+        <section class="bg-white rounded-2xl border border-slate-200 p-3 shadow-sm">
           ${rooms.length === 0 ? `
-            <div class="py-10 text-center text-sm text-slate-400 font-semibold">조건에 해당하는 호실이 없습니다.</div>
+            <div class="py-10 text-center text-xs text-slate-400 font-semibold">해당하는 호실이 없습니다.</div>
           ` : `
-            <div class="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-6 gap-2">
+            <div class="grid grid-cols-3 sm:grid-cols-5 gap-2">
               ${rooms.map(r => {
                 const st = getRoomStatus(r.roomNum);
-                let cardStyle = 'bg-slate-50 hover:bg-slate-100 border-slate-300 text-slate-800';
+                let cardStyle = 'bg-slate-50 border-slate-300 text-slate-800';
                 let badgeText = '미점검';
                 let badgeStyle = 'text-slate-400';
 
                 if (st.status === 'normal') {
-                  cardStyle = 'bg-emerald-50 hover:bg-emerald-100 border-emerald-400 text-emerald-950';
+                  cardStyle = 'bg-emerald-50 border-emerald-400 text-emerald-950';
                   badgeText = '✓ 정상';
                   badgeStyle = 'text-emerald-700';
                 } else if (st.status === 'issue') {
-                  cardStyle = 'bg-rose-50 hover:bg-rose-100 border-rose-400 text-rose-950';
+                  cardStyle = 'bg-rose-50 border-rose-400 text-rose-950';
                   badgeText = `🚨 이상 ${st.issueCount}`;
                   badgeStyle = 'text-rose-700';
                 }
 
                 return `
-                  <button onclick="openRoomSheet('${r.roomNum}')" class="touch-target rounded-xl border-2 ${cardStyle} p-2.5 flex flex-col items-center justify-center transition active:scale-95 relative">
-                    <span class="text-base sm:text-lg font-extrabold tracking-tight">${r.roomNum}</span>
-                    <span class="text-[11px] font-extrabold mt-0.5 ${badgeStyle}">${badgeText}</span>
+                  <button onclick="openRoomSheet('${r.roomNum}')" class="min-h-[68px] rounded-xl border-2 ${cardStyle} p-2 flex flex-col items-center justify-center transition active:scale-95">
+                    <span class="text-base font-extrabold tracking-tight whitespace-nowrap">${r.roomNum}</span>
+                    <span class="text-[11px] font-extrabold mt-0.5 whitespace-nowrap ${badgeStyle}">${badgeText}</span>
                     ${r.tag ? `
-                      <span class="mt-1 px-1.5 py-0.2 rounded text-[10px] font-bold ${
+                      <span class="mt-1 px-1.5 py-0.2 rounded text-[10px] font-extrabold whitespace-nowrap ${
                         r.tag === '기존누수방' ? 'bg-amber-100 text-amber-800' : 'bg-purple-100 text-purple-800'
                       }">
                         ${r.tag}
@@ -842,7 +897,7 @@
     }
 
     // -------------------------------------------------------------------------
-    // 뷰 C: 개별 호실 1~10번 전체 점검 시트
+    // 뷰 D: 현장 호실 점검 화면 (엄지 최적화 [정상]/[이상] + 원터치 퀵태그 + 개별 사진)
     // -------------------------------------------------------------------------
     function renderRoomInspectionSheet(roomNum) {
       const container = document.getElementById('mainContainer');
@@ -853,63 +908,57 @@
       const st = getRoomStatus(roomNum);
       const isNew = roomMeta.isNew;
 
+      // 상단 고정 바 중앙 타이틀 업데이트
+      const headerTitleEl = document.getElementById('roomHeaderTitle');
+      headerTitleEl.innerHTML = `
+        <span class="text-sm sm:text-base font-extrabold text-slate-900 whitespace-nowrap">${roomMeta.roomNum}호</span>
+        <span class="px-1.5 py-0.5 rounded text-[11px] font-extrabold whitespace-nowrap ${
+          isNew ? 'bg-indigo-100 text-indigo-800' : 'bg-slate-200 text-slate-700'
+        }">
+          ${roomMeta.complex}·${roomMeta.gender}
+        </span>
+      `;
+
       let html = `
-        <!-- 상단 호실 정보 & 목록 복귀 배너 -->
-        <section class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <button onclick="backToBuildingGrid()" class="touch-target px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs sm:text-sm font-extrabold transition flex items-center gap-1">
-              <span>◀ ${roomMeta.buildingId} 호실 목록</span>
-            </button>
-
-            <div class="flex items-center gap-1.5">
+        <!-- 호실 상태 & 특수 배지 요약 스트립 -->
+        <section class="bg-white rounded-2xl border border-slate-200 p-3 shadow-sm space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5 flex-wrap">
               ${st.status === 'issue'
-                ? `<span class="px-2.5 py-1 rounded-lg bg-rose-100 text-rose-700 text-xs font-extrabold">🚨 이상 ${st.issueCount}건 발견</span>`
+                ? `<span class="px-2.5 py-1 rounded-lg bg-rose-100 text-rose-700 text-xs font-extrabold whitespace-nowrap">🚨 이상 ${st.issueCount}건 발견</span>`
                 : st.status === 'normal'
-                  ? `<span class="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-700 text-xs font-extrabold">✅ 정상 점검 완료</span>`
-                  : `<span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 text-xs font-extrabold">⏳ 미점검 상태</span>`
+                  ? `<span class="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-700 text-xs font-extrabold whitespace-nowrap">✅ 정상 점검 완료</span>`
+                  : `<span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 text-xs font-extrabold whitespace-nowrap">⏳ 미점검 상태</span>`
               }
-              <button onclick="resetSingleRoom('${roomNum}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold">
-                초기화
-              </button>
+              ${roomMeta.tag ? `
+                <span class="px-2 py-1 rounded-lg text-xs font-extrabold whitespace-nowrap ${
+                  roomMeta.tag === '기존누수방' ? 'bg-amber-100 text-amber-900 border border-amber-300' : 'bg-purple-100 text-purple-900 border border-purple-300'
+                }">
+                  ※ ${roomMeta.tag}
+                </span>
+              ` : ''}
             </div>
-          </div>
 
-          <div class="flex flex-wrap items-center gap-2">
-            <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900">
-              ${roomMeta.buildingId} ${roomMeta.roomNum}호
-            </h2>
-            <span class="px-2.5 py-1 rounded-xl text-xs font-extrabold ${
-              isNew ? 'bg-indigo-100 text-indigo-800 border border-indigo-200' : 'bg-slate-200 text-slate-800'
-            }">
-              ${roomMeta.complex} · ${roomMeta.gender}
-            </span>
-            ${roomMeta.tag ? `
-              <span class="px-2.5 py-1 rounded-xl text-xs font-extrabold ${
-                roomMeta.tag === '기존누수방' ? 'bg-amber-100 text-amber-900 border border-amber-300' : 'bg-purple-100 text-purple-900 border border-purple-300'
-              }">
-                ※ ${roomMeta.tag}
-              </span>
-            ` : ''}
+            <button onclick="resetSingleRoom('${roomNum}')" class="h-7 px-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold whitespace-nowrap shrink-0">
+              초기화
+            </button>
           </div>
 
           ${isNew ? `
-            <div class="bg-indigo-50 border border-indigo-200 rounded-xl px-3.5 py-2.5 text-xs text-indigo-950 flex flex-wrap items-center gap-2">
-              <span class="px-2 py-0.5 rounded bg-indigo-600 text-white font-extrabold">신관(5·6동) 기준</span>
-              <span>① <strong>신관 센서등</strong> 점등 확인 필수</span>
-              <span class="text-indigo-300">|</span>
-              <span>② <strong>창문 6개 기준 방충망 총 3개</strong> 비치 정상</span>
+            <div class="bg-indigo-50 border border-indigo-200 rounded-xl px-3 py-2 text-xs text-indigo-950 font-semibold leading-snug">
+              <span class="font-extrabold text-indigo-700">[신관 5·6동 필수]</span> ① <strong>신관 센서등</strong> 점등 확인 / ② <strong>창문 6개 기준 방충망 3개</strong> 정상
             </div>
           ` : ''}
 
           ${roomMeta.tag === '기존누수방' ? `
-            <div class="bg-amber-50 border border-amber-300 rounded-xl px-3.5 py-2 text-xs font-bold text-amber-950">
-              ⚠️ 이 호실은 기존 누수 이력 호실입니다. 1번 [페인트 및 누수] 및 [천장(택스)] 상태를 집중 확인해 주세요.
+            <div class="bg-amber-50 border border-amber-300 rounded-xl px-3 py-2 text-xs font-bold text-amber-950">
+              ⚠️ 기존 누수 이력 호실입니다. 벽면·천장 누수 및 택스 상태를 집중 확인해 주세요.
             </div>
           ` : ''}
         </section>
 
-        <!-- 1~9번 점검 카테고리 섹션 -->
-        <div class="space-y-3.5">
+        <!-- 1~9번 점검 카테고리 -->
+        <div class="space-y-3">
       `;
 
       CHECKLIST_SECTIONS.forEach(sec => {
@@ -923,17 +972,17 @@
 
         html += `
           <section class="bg-white rounded-2xl border ${secIssueCount > 0 ? 'border-rose-300' : 'border-slate-200'} shadow-sm overflow-hidden">
-            <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
-              <div class="flex items-center gap-2">
-                <h3 class="text-sm sm:text-base font-extrabold text-slate-900">${sec.title}</h3>
-                ${secIssueCount > 0 ? `<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-xs font-extrabold">이상 ${secIssueCount}건</span>` : ''}
+            <div class="px-3.5 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <h3 class="text-sm font-extrabold text-slate-900 truncate">${sec.title}</h3>
+                ${secIssueCount > 0 ? `<span class="px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[11px] font-extrabold whitespace-nowrap">이상 ${secIssueCount}</span>` : ''}
               </div>
-              <button onclick="markSectionNormal('${roomNum}', '${sec.secId}')" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-800 text-xs font-extrabold">
+              <button onclick="markSectionNormal('${roomNum}', '${sec.secId}')" class="h-7 px-2.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-800 text-xs font-extrabold whitespace-nowrap shrink-0">
                 ✓ 전체 정상
               </button>
             </div>
 
-            <div class="p-3 sm:p-4 space-y-4">
+            <div class="p-3 space-y-3.5">
         `;
 
         sec.groups.forEach(grp => {
@@ -941,32 +990,29 @@
 
           html += `
             <div class="space-y-2">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="flex items-center gap-2 flex-wrap">
-                  <h4 class="text-xs sm:text-sm font-extrabold text-slate-800">${grp.subTitle}</h4>
-                  ${grp.newBuildingBadge && isNew ? `<span class="px-2 py-0.5 rounded bg-indigo-600 text-white text-[11px] font-bold">${grp.newBuildingBadge}</span>` : ''}
-                </div>
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <h4 class="text-xs font-extrabold text-slate-700">${grp.subTitle}</h4>
                 ${grp.allowNA ? `
-                  <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-300 cursor-pointer text-xs font-bold text-slate-700">
+                  <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-300 cursor-pointer text-xs font-bold text-slate-700 whitespace-nowrap">
                     <input type="checkbox" ${isBlindNA ? 'checked' : ''} onchange="toggleBlindNA('${roomNum}', this.checked)" class="w-4 h-4 rounded text-indigo-600" />
-                    <span>블라인드 미설치 (해당없음)</span>
+                    <span>블라인드 미설치</span>
                   </label>
                 ` : ''}
               </div>
 
-              ${grp.note ? `<p class="text-xs font-medium text-amber-900 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-xl">${grp.note}</p>` : ''}
+              ${grp.note ? `<p class="text-[11px] font-semibold text-amber-900 bg-amber-50 border border-amber-200 px-2.5 py-1.5 rounded-xl leading-snug">${grp.note}</p>` : ''}
 
               ${grp.extraCheck ? `
-                <label class="flex items-center gap-2 px-3 py-2 rounded-xl bg-amber-50/70 border border-amber-300 cursor-pointer text-xs sm:text-sm font-bold text-amber-950">
-                  <input type="checkbox" ${rec.extras?.[grp.extraCheck.key] ? 'checked' : ''} onchange="toggleExtraBool('${roomNum}', '${grp.extraCheck.key}', this.checked)" class="w-4 h-4 rounded text-amber-600" />
+                <label class="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-amber-50/80 border border-amber-300 cursor-pointer text-xs font-extrabold text-amber-950">
+                  <input type="checkbox" ${rec.extras?.[grp.extraCheck.key] ? 'checked' : ''} onchange="toggleExtraBool('${roomNum}', '${grp.extraCheck.key}', this.checked)" class="w-4 h-4 rounded text-amber-600 shrink-0" />
                   <span>${grp.extraCheck.label}</span>
                 </label>
               ` : ''}
 
               ${grp.extraInput ? `
-                <div class="flex flex-col sm:flex-row sm:items-center gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200">
-                  <label class="text-xs font-bold text-slate-700 shrink-0">${grp.extraInput.label}:</label>
-                  <input type="text" value="${escapeHtml(rec.extras?.[grp.extraInput.key] || '')}" oninput="updateExtraText('${roomNum}', '${grp.extraInput.key}', this.value)" placeholder="${grp.extraInput.placeholder}" class="flex-1 h-9 px-3 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                <div class="flex items-center gap-2 bg-slate-50 p-2 rounded-xl border border-slate-200">
+                  <label class="text-xs font-extrabold text-slate-700 whitespace-nowrap">${grp.extraInput.label}:</label>
+                  <input type="text" value="${escapeHtml(rec.extras?.[grp.extraInput.key] || '')}" oninput="updateExtraText('${roomNum}', '${grp.extraInput.key}', this.value)" placeholder="${grp.extraInput.placeholder}" class="flex-1 h-9 px-2.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500" />
                 </div>
               ` : ''}
 
@@ -974,52 +1020,82 @@
           `;
 
           grp.items.forEach(it => {
-            const entry = rec.checks?.[it.id] || { status: 'normal', symptom: '', action: '수리/교체 요청' };
+            const entry = rec.checks?.[it.id] || { status: 'normal', symptom: '', action: '수리/교체 요청', photoData: '' };
             const isIssue = !isBlindNA && entry.status === 'issue';
 
             html += `
-              <div class="rounded-xl border ${isIssue ? 'border-rose-300 bg-rose-50/50' : 'border-slate-200 bg-white'} p-2.5 sm:p-3 transition">
-                <div class="flex items-center justify-between gap-2">
-                  <span class="text-xs sm:text-sm font-semibold text-slate-800 leading-snug">
-                    ${it.label}
-                    ${it.highlightNew && isNew ? `<span class="ml-1 px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-800 text-[10px] font-extrabold">신관필수</span>` : ''}
-                  </span>
-
-                  <!-- 빠른 정상 / 이상 토글 (기본 정상, 탭 한 번으로 이상 전환) -->
-                  <div class="flex items-center gap-1.5 shrink-0">
-                    <button onclick="setCheckStatus('${roomNum}', '${it.id}', 'normal')" class="touch-target px-3.5 py-1.5 rounded-xl text-xs font-extrabold transition ${
-                      !isIssue ? 'bg-emerald-600 text-white shadow-sm' : 'bg-slate-100 hover:bg-emerald-50 text-slate-600'
-                    }">
-                      정상
-                    </button>
-                    <button onclick="setCheckStatus('${roomNum}', '${it.id}', 'issue')" class="touch-target px-3.5 py-1.5 rounded-xl text-xs font-extrabold transition ${
-                      isIssue ? 'bg-rose-600 text-white shadow-sm' : 'bg-slate-100 hover:bg-rose-50 text-slate-600'
-                    }">
-                      이상
-                    </button>
-                  </div>
+              <div class="rounded-xl border ${isIssue ? 'border-rose-300 bg-rose-50/60' : 'border-slate-200 bg-white'} p-3 space-y-2.5 transition">
+                <!-- 항목명 -->
+                <div class="text-xs sm:text-sm font-bold text-slate-900 leading-snug">
+                  ${it.label}
+                  ${it.highlightNew && isNew ? `<span class="ml-1 px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-800 text-[10px] font-extrabold whitespace-nowrap">신관필수</span>` : ''}
                 </div>
 
-                <!-- 이상 토글 시 펼쳐지는 인라인 상세 입력 & 빠른 프리셋 태그 -->
+                <!-- 항목명 아래 44px 이상 큰 [정상] / [이상] 나란히 배치 -->
+                <div class="grid grid-cols-2 gap-2">
+                  <button type="button" onclick="setCheckStatus('${roomNum}', '${it.id}', 'normal')" class="touch-btn rounded-xl text-xs sm:text-sm font-extrabold whitespace-nowrap transition flex items-center justify-center gap-1 ${
+                    !isIssue
+                      ? 'bg-emerald-600 text-white shadow-sm'
+                      : 'bg-slate-100 hover:bg-emerald-50 text-slate-600 border border-slate-200'
+                  }">
+                    <span>✓ 정상</span>
+                  </button>
+                  <button type="button" onclick="setCheckStatus('${roomNum}', '${it.id}', 'issue')" class="touch-btn rounded-xl text-xs sm:text-sm font-extrabold whitespace-nowrap transition flex items-center justify-center gap-1 ${
+                    isIssue
+                      ? 'bg-rose-600 text-white shadow-sm'
+                      : 'bg-slate-100 hover:bg-rose-50 text-slate-600 border border-slate-200'
+                  }">
+                    <span>🚨 이상</span>
+                  </button>
+                </div>
+
+                <!-- [이상] 선택 시 펼쳐지는 원터치 퀵태그 + 상세 메모 + 사진 첨부 -->
                 ${isIssue ? `
-                  <div class="mt-2.5 pt-2.5 border-t border-rose-200 space-y-2">
-                    ${it.presets && it.presets.length > 0 ? `
-                      <div class="flex flex-wrap gap-1.5">
-                        ${it.presets.map(p => `
-                          <button type="button" onclick="appendPreset('${roomNum}', '${it.id}', '${p}')" class="px-2.5 py-1 rounded-lg bg-white border border-rose-300 hover:bg-rose-100 text-rose-800 text-[11px] font-bold">
-                            + ${p}
+                  <div class="pt-2.5 border-t border-rose-200 space-y-2.5">
+                    <!-- 6종 원터치 퀵태그 -->
+                    <div>
+                      <div class="text-[11px] font-extrabold text-rose-800 mb-1.5">⚡ 원터치 증상 선택 (터치 시 자동 입력)</div>
+                      <div class="grid grid-cols-3 gap-1.5">
+                        ${UNIVERSAL_QUICK_TAGS.map(tag => `
+                          <button type="button" onclick="appendQuickTag('${roomNum}', '${it.id}', '${tag}')" class="h-8 px-1.5 rounded-lg bg-white border border-rose-300 hover:bg-rose-100 active:scale-95 text-rose-800 text-[11px] font-extrabold whitespace-nowrap truncate">
+                            + ${tag}
                           </button>
                         `).join('')}
                       </div>
-                    ` : ''}
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                      <input type="text" value="${escapeHtml(entry.symptom || '')}" oninput="updateCheckDetail('${roomNum}', '${it.id}', 'symptom', this.value)" placeholder="이상 증상 상세 입력 (예: 택스 들뜸)" class="sm:col-span-2 h-10 px-3 rounded-xl border border-rose-300 bg-white text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-rose-500" />
-                      <select onchange="updateCheckDetail('${roomNum}', '${it.id}', 'action', this.value)" class="h-10 px-2.5 rounded-xl border border-rose-300 bg-white text-xs sm:text-sm font-bold text-slate-800">
-                        ${['수리/교체 요청', '시설팀 보수 필요', '비품 회수 완료', '비품 보충 필요', '재청소 조치 필요', '현장 즉시 조치'].map(opt => `
-                          <option value="${opt}" ${entry.action === opt ? 'selected' : ''}>${opt}</option>
-                        `).join('')}
-                      </select>
                     </div>
+
+                    <!-- 상세 증상 입력 & 조치 선택 -->
+                    <div class="space-y-2">
+                      <input type="text" value="${escapeHtml(entry.symptom || '')}" oninput="updateCheckDetail('${roomNum}', '${it.id}', 'symptom', this.value)" placeholder="상세 메모 입력 (예: 택스 모서리 들뜸)" class="w-full h-10 px-3 rounded-xl border border-rose-300 bg-white text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-rose-500" />
+
+                      <div class="flex items-center gap-2">
+                        <select onchange="updateCheckDetail('${roomNum}', '${it.id}', 'action', this.value)" class="flex-1 h-10 px-2.5 rounded-xl border border-rose-300 bg-white text-xs font-extrabold text-slate-800">
+                          ${['수리/교체 요청', '시설팀 보수 필요', '비품 회수 완료', '비품 보충 필요', '재청소 조치 필요', '현장 즉시 조치'].map(opt => `
+                            <option value="${opt}" ${entry.action === opt ? 'selected' : ''}>${opt}</option>
+                          `).join('')}
+                        </select>
+
+                        <!-- 항목별 카메라 촬영 / 앨범 선택 버튼 -->
+                        <label class="h-10 px-3 rounded-xl bg-slate-800 hover:bg-slate-900 active:scale-95 text-white text-xs font-extrabold whitespace-nowrap cursor-pointer inline-flex items-center gap-1 shrink-0">
+                          <span>📷 사진첨부</span>
+                          <input type="file" accept="image/*" onchange="handleItemPhoto(event, '${roomNum}', '${it.id}')" class="hidden" />
+                        </label>
+                      </div>
+                    </div>
+
+                    <!-- 첨부된 사진 썸네일 미리보기 -->
+                    ${entry.photoData ? `
+                      <div class="flex items-center gap-2.5 bg-white p-2 rounded-xl border border-rose-200">
+                        <img src="${entry.photoData}" alt="이상 부위 사진" class="w-16 h-16 rounded-lg object-cover border border-slate-200 shrink-0" />
+                        <div class="flex-1 min-w-0">
+                          <div class="text-xs font-extrabold text-emerald-700">✓ 사진 첨부 완료</div>
+                          <div class="text-[11px] text-slate-500">보고 시 사진 첨부 여부(O)로 자동 반영됩니다.</div>
+                        </div>
+                        <button type="button" onclick="removeItemPhoto('${roomNum}', '${it.id}')" class="h-8 px-2.5 rounded-lg bg-rose-100 text-rose-700 text-xs font-extrabold whitespace-nowrap shrink-0">
+                          삭제
+                        </button>
+                      </div>
+                    ` : ''}
                   </div>
                 ` : ''}
               </div>
@@ -1032,77 +1108,75 @@
         html += `</div></section>`;
       });
 
-      // 10. 특이사항 및 추가 확인 사항 + 점검 시 유의사항 4가지 접이식 박스
+      // 10. 특이사항 및 추가 확인 사항 + 점검 시 유의사항
       const s10 = rec.sec10 || { facility: '', symptom: '', action: '수리/교체 요청', photoData: '', photoChecked: false };
 
       html += `
         <section class="bg-white rounded-2xl border border-amber-300 shadow-sm overflow-hidden">
-          <div class="px-4 py-3 bg-amber-50 border-b border-amber-200">
-            <h3 class="text-sm sm:text-base font-extrabold text-amber-950">10. 특이사항 및 추가 확인 사항</h3>
-            <p class="text-xs text-amber-800">위 1~9번 외 별도 조치가 필요한 시설·비품 문제 및 현장 사진을 기록하세요.</p>
+          <div class="px-3.5 py-2.5 bg-amber-50 border-b border-amber-200">
+            <h3 class="text-sm font-extrabold text-amber-950">10. 특이사항 및 추가 확인 사항</h3>
+            <p class="text-[11px] text-amber-800">위 1~9번 외 별도 조치가 필요한 시설·비품 문제를 기록하세요.</p>
           </div>
 
-          <div class="p-4 space-y-3">
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div class="p-3 space-y-2.5">
+            <div class="grid grid-cols-2 gap-2">
               <div>
-                <label class="block text-xs font-extrabold text-slate-700 mb-1">호실</label>
-                <input type="text" value="${roomMeta.buildingId} ${roomMeta.roomNum}호" readonly class="w-full h-10 px-3 rounded-xl border border-slate-200 bg-slate-100 text-xs sm:text-sm font-bold text-slate-600" />
+                <label class="block text-[11px] font-extrabold text-slate-700 mb-1">호실</label>
+                <input type="text" value="${roomMeta.buildingId} ${roomMeta.roomNum}호" readonly class="w-full h-9 px-2.5 rounded-xl border border-slate-200 bg-slate-100 text-xs font-bold text-slate-600" />
               </div>
               <div>
-                <label class="block text-xs font-extrabold text-slate-700 mb-1">시설물 및 비품</label>
-                <input type="text" value="${escapeHtml(s10.facility || '')}" oninput="updateSec10('${roomNum}', 'facility', this.value)" placeholder="예: 천장 택스, 현관 도어락, 창틀 등" class="w-full h-10 px-3 rounded-xl border border-slate-300 text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-amber-500" />
-              </div>
-              <div>
-                <label class="block text-xs font-extrabold text-slate-700 mb-1">이상 증상</label>
-                <input type="text" value="${escapeHtml(s10.symptom || '')}" oninput="updateSec10('${roomNum}', 'symptom', this.value)" placeholder="구체적인 파손·고장·누수 증상 기록" class="w-full h-10 px-3 rounded-xl border border-slate-300 text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-amber-500" />
-              </div>
-              <div>
-                <label class="block text-xs font-extrabold text-slate-700 mb-1">조치 필요 사항</label>
-                <input type="text" value="${escapeHtml(s10.action || '')}" oninput="updateSec10('${roomNum}', 'action', this.value)" placeholder="예: 택스 교체 필요, 시설팀 수리 요청" class="w-full h-10 px-3 rounded-xl border border-slate-300 text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-amber-500" />
+                <label class="block text-[11px] font-extrabold text-slate-700 mb-1">시설물 및 비품</label>
+                <input type="text" value="${escapeHtml(s10.facility || '')}" oninput="updateSec10('${roomNum}', 'facility', this.value)" placeholder="예: 현관 도어락, 창틀" class="w-full h-9 px-2.5 rounded-xl border border-slate-300 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-amber-500" />
               </div>
             </div>
 
-            <!-- 사진 첨부 (미리보기 썸네일 지원) -->
-            <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2.5">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="flex items-center gap-2">
-                  <label class="touch-target px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-extrabold cursor-pointer inline-flex items-center gap-1.5">
-                    <span>📷 파손/이상 사진 첨부</span>
-                    <input type="file" accept="image/*" capture="environment" onchange="handleSec10Photo(event, '${roomNum}')" class="hidden" />
-                  </label>
-                  ${s10.photoData ? `
-                    <button type="button" onclick="removeSec10Photo('${roomNum}')" class="px-2.5 py-2 rounded-xl bg-rose-100 text-rose-700 text-xs font-bold">사진 삭제</button>
-                  ` : ''}
-                </div>
+            <div>
+              <label class="block text-[11px] font-extrabold text-slate-700 mb-1">이상 증상</label>
+              <input type="text" value="${escapeHtml(s10.symptom || '')}" oninput="updateSec10('${roomNum}', 'symptom', this.value)" placeholder="구체적인 파손·고장·누수 증상 입력" class="w-full h-9 px-2.5 rounded-xl border border-slate-300 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-amber-500" />
+            </div>
 
-                <label class="inline-flex items-center gap-1.5 text-xs font-extrabold text-slate-800 cursor-pointer">
+            <div>
+              <label class="block text-[11px] font-extrabold text-slate-700 mb-1">조치 필요 사항</label>
+              <input type="text" value="${escapeHtml(s10.action || '')}" oninput="updateSec10('${roomNum}', 'action', this.value)" placeholder="예: 시설팀 수리 요청, 비품 교체 필요" class="w-full h-9 px-2.5 rounded-xl border border-slate-300 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-amber-500" />
+            </div>
+
+            <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-200 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <label class="h-9 px-3 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-extrabold whitespace-nowrap cursor-pointer inline-flex items-center gap-1">
+                  <span>📷 특이사항 사진첨부</span>
+                  <input type="file" accept="image/*" onchange="handleSec10Photo(event, '${roomNum}')" class="hidden" />
+                </label>
+
+                <label class="inline-flex items-center gap-1.5 text-xs font-extrabold text-slate-800 cursor-pointer whitespace-nowrap">
                   <input type="checkbox" ${s10.photoChecked ? 'checked' : ''} onchange="updateSec10('${roomNum}', 'photoChecked', this.checked)" class="w-4 h-4 rounded text-amber-600" />
-                  <span>사진 첨부 여부 (촬영 완료)</span>
+                  <span>사진 촬영 완료</span>
                 </label>
               </div>
 
               ${s10.photoData ? `
-                <div>
-                  <img src="${s10.photoData}" alt="첨부 사진 미리보기" class="max-h-48 rounded-xl border border-slate-300 object-contain bg-white" />
+                <div class="flex items-center gap-2.5 bg-white p-2 rounded-xl border border-slate-200">
+                  <img src="${s10.photoData}" alt="특이사항 사진" class="w-16 h-16 rounded-lg object-cover border border-slate-200 shrink-0" />
+                  <div class="flex-1 text-xs font-bold text-emerald-700">✓ 특이사항 사진 첨부됨</div>
+                  <button type="button" onclick="removeSec10Photo('${roomNum}')" class="h-8 px-2.5 rounded-lg bg-rose-100 text-rose-700 text-xs font-extrabold whitespace-nowrap">삭제</button>
                 </div>
               ` : ''}
             </div>
           </div>
         </section>
 
-        <!-- 점검 시 유의사항 4가지 접이식 박스 -->
+        <!-- 점검 시 유의사항 4가지 접이식 안내 -->
         <section class="bg-slate-800 text-white rounded-2xl overflow-hidden shadow-sm">
-          <button onclick="toggleNoticeBox()" class="w-full px-4 py-3 flex items-center justify-between text-left">
-            <span class="text-xs sm:text-sm font-extrabold flex items-center gap-2">
-              <span class="px-2 py-0.5 rounded bg-amber-500 text-slate-950 text-[11px]">필독</span>
-              <span>점검 시 유의사항 4가지 확인하기</span>
+          <button type="button" onclick="toggleNoticeBox()" class="w-full px-3.5 py-2.5 flex items-center justify-between text-left">
+            <span class="text-xs font-extrabold flex items-center gap-1.5">
+              <span class="px-1.5 py-0.5 rounded bg-amber-500 text-slate-950 text-[10px]">필독</span>
+              <span>점검 시 유의사항 4가지</span>
             </span>
-            <span id="noticeArrow" class="text-xs font-bold text-slate-300">▼ 펼치기</span>
+            <span id="noticeArrow" class="text-[11px] font-bold text-slate-300">▼ 펼치기</span>
           </button>
-          <div id="noticeBody" class="hidden px-4 pb-4 pt-1 border-t border-slate-700 text-xs text-slate-200 space-y-1.5 leading-relaxed">
+          <div id="noticeBody" class="hidden px-3.5 pb-3 pt-1 border-t border-slate-700 text-xs text-slate-200 space-y-1 leading-relaxed">
             <p>1. 단순히 외관만 확인하지 말고 <strong>실제 작동 여부</strong>까지 확인해 주세요.</p>
             <p>2. 파손이나 고장이 발견되면 해당 부분을 <strong>사진으로 촬영</strong>해 주세요.</p>
-            <p>3. <strong>비품의 수량</strong>이 기준(멀티탭 책상당 1개, 건조기 호실당 1개)과 다른 경우 반드시 확인하고 조치해 주세요.</p>
+            <p>3. <strong>비품의 수량</strong>이 기준(멀티탭 책상당 1개, 건조기 호실당 1개)과 다른 경우 확인 후 조치해 주세요.</p>
             <p>4. 이상이 없는 항목과 이상이 있는 항목을 구분하여 정확하게 점검해 주세요.</p>
           </div>
         </section>
@@ -1112,7 +1186,7 @@
     }
 
     // =========================================================================
-    // 5. 인터랙션 및 빠른 워크플로우 액션
+    // 5. 인터랙션 & 연속 호실 이동 워크플로우
     // =========================================================================
     function switchTab(tabId) {
       state.activeTab = tabId;
@@ -1139,9 +1213,9 @@
       renderAll();
     }
 
-    function setOverviewBuildingFilter(bId) {
-      state.overviewFilterBuilding = bId;
-      renderOverviewDashboard();
+    function setIssueBuildingFilter(bId) {
+      state.issueFilterBuilding = bId;
+      renderIssuesListView();
     }
 
     function openRoomSheet(roomNum) {
@@ -1152,30 +1226,25 @@
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
-    function openRoomFromOverview(buildingId, roomNum) {
-      state.activeTab = buildingId;
-      state.selectedRoomNum = roomNum;
-      ensureRoomRecord(roomNum);
-      saveState();
-      renderAll();
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-
     function backToBuildingGrid() {
+      const roomMeta = ROOM_MAP[state.selectedRoomNum];
+      if (roomMeta && state.activeTab === 'overview') {
+        state.activeTab = roomMeta.buildingId;
+      }
       state.selectedRoomNum = null;
       saveState();
       renderAll();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
-    // ⚡ 이 호실 전체 정상 처리 (1탭 완료)
+    // ⚡ 전체 정상 처리
     function markCurrentRoomAllNormal() {
       const roomNum = state.selectedRoomNum;
       if (!roomNum) return;
       const rec = ensureRoomRecord(roomNum);
       rec.inspected = true;
       ALL_ITEM_IDS.forEach(id => {
-        rec.checks[id] = { status: 'normal', symptom: '', action: '수리/교체 요청' };
+        rec.checks[id] = { status: 'normal', symptom: '', action: '수리/교체 요청', photoData: '' };
       });
       rec.sec10 = { facility: '', symptom: '', action: '수리/교체 요청', photoData: '', photoChecked: false };
       saveState();
@@ -1183,7 +1252,28 @@
       showToast(`${roomNum}호 전체 정상 처리 완료!`);
     }
 
-    // 💾 저장 후 다음 호실 ▶ (자동 점검완료 마킹 + 같은 동 다음 호실 자동 로드)
+    // ◀ 이전 호실 이동
+    function goPrevRoom() {
+      const roomNum = state.selectedRoomNum;
+      if (!roomNum) return;
+      const currentMeta = ROOM_MAP[roomNum];
+      const buildingRooms = ALL_ROOMS.filter(r => r.buildingId === currentMeta.buildingId);
+      const idx = buildingRooms.findIndex(r => r.roomNum === roomNum);
+
+      if (idx > 0) {
+        const prevRoom = buildingRooms[idx - 1].roomNum;
+        state.selectedRoomNum = prevRoom;
+        ensureRoomRecord(prevRoom);
+        saveState();
+        renderAll();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        showToast(`${prevRoom}호로 이동`);
+      } else {
+        showToast(`${currentMeta.buildingId} 첫 번째 호실입니다.`);
+      }
+    }
+
+    // 💾 저장 후 다음 호실 ▶
     function saveAndGoNextRoom() {
       const roomNum = state.selectedRoomNum;
       if (!roomNum) return;
@@ -1202,13 +1292,14 @@
         saveState();
         renderAll();
         window.scrollTo({ top: 0, behavior: 'smooth' });
-        showToast(`${roomNum}호 저장 완료 → ${nextRoom}호 이동`);
+        showToast(`${roomNum}호 저장 → ${nextRoom}호 이동`);
       } else {
         state.selectedRoomNum = null;
+        state.activeTab = currentMeta.buildingId;
         saveState();
         renderAll();
         window.scrollTo({ top: 0, behavior: 'smooth' });
-        showToast(`${currentMeta.buildingId} 마지막 호실까지 점검 저장 완료!`);
+        showToast(`${currentMeta.buildingId} 마지막 호실까지 저장 완료!`);
       }
     }
 
@@ -1217,7 +1308,7 @@
       ensureRoomRecord(roomNum);
       saveState();
       renderAll();
-      showToast(`${roomNum}호 기록이 초기화되었습니다.`);
+      showToast(`${roomNum}호 초기화 완료`);
     }
 
     function markSectionNormal(roomNum, secId) {
@@ -1227,7 +1318,7 @@
       if (!sec) return;
       sec.groups.forEach(g => {
         g.items.forEach(it => {
-          rec.checks[it.id] = { status: 'normal', symptom: '', action: '수리/교체 요청' };
+          rec.checks[it.id] = { status: 'normal', symptom: '', action: '수리/교체 요청', photoData: '' };
         });
       });
       saveState();
@@ -1238,26 +1329,79 @@
     function setCheckStatus(roomNum, itemId, status) {
       const rec = ensureRoomRecord(roomNum);
       rec.inspected = true;
-      const prev = rec.checks[itemId] || { symptom: '', action: '수리/교체 요청' };
+      const prev = rec.checks[itemId] || { symptom: '', action: '수리/교체 요청', photoData: '' };
       rec.checks[itemId] = { ...prev, status };
       saveState();
       renderAll();
     }
 
-    function appendPreset(roomNum, itemId, preset) {
+    function appendQuickTag(roomNum, itemId, tag) {
       const rec = ensureRoomRecord(roomNum);
-      if (!rec.checks[itemId]) rec.checks[itemId] = { status: 'issue', symptom: '', action: '수리/교체 요청' };
+      if (!rec.checks[itemId]) rec.checks[itemId] = { status: 'issue', symptom: '', action: '수리/교체 요청', photoData: '' };
       const cur = rec.checks[itemId].symptom || '';
-      rec.checks[itemId].symptom = cur ? `${cur}, ${preset}` : preset;
+      if (!cur.includes(tag)) {
+        rec.checks[itemId].symptom = cur ? `${cur}, ${tag}` : tag;
+      }
+      if (tag === '비품과다(회수)') {
+        rec.checks[itemId].action = '비품 회수 완료';
+      } else if (tag === '수량부족') {
+        rec.checks[itemId].action = '비품 보충 필요';
+      } else if (tag === '청소불량') {
+        rec.checks[itemId].action = '재청소 조치 필요';
+      }
       saveState();
       renderRoomInspectionSheet(roomNum);
     }
 
     function updateCheckDetail(roomNum, itemId, field, value) {
       const rec = ensureRoomRecord(roomNum);
-      if (!rec.checks[itemId]) rec.checks[itemId] = { status: 'issue', symptom: '', action: '수리/교체 요청' };
+      if (!rec.checks[itemId]) rec.checks[itemId] = { status: 'issue', symptom: '', action: '수리/교체 요청', photoData: '' };
       rec.checks[itemId][field] = value;
       saveState();
+    }
+
+    function compressImageFile(file, callback) {
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const img = new Image();
+        img.onload = function() {
+          const canvas = document.createElement('canvas');
+          const MAX_W = 680;
+          let w = img.width;
+          let h = img.height;
+          if (w > MAX_W) {
+            h = Math.round((h * MAX_W) / w);
+            w = MAX_W;
+          }
+          canvas.width = w;
+          canvas.height = h;
+          canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+          callback(canvas.toDataURL('image/jpeg', 0.6));
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function handleItemPhoto(event, roomNum, itemId) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      compressImageFile(file, (dataUrl) => {
+        const rec = ensureRoomRecord(roomNum);
+        rec.inspected = true;
+        if (!rec.checks[itemId]) rec.checks[itemId] = { status: 'issue', symptom: '', action: '수리/교체 요청', photoData: '' };
+        rec.checks[itemId].photoData = dataUrl;
+        saveState();
+        renderAll();
+        showToast('사진이 첨부되었습니다.');
+      });
+    }
+
+    function removeItemPhoto(roomNum, itemId) {
+      const rec = ensureRoomRecord(roomNum);
+      if (rec.checks[itemId]) rec.checks[itemId].photoData = '';
+      saveState();
+      renderAll();
     }
 
     function toggleBlindNA(roomNum, checked) {
@@ -1287,38 +1431,20 @@
       rec.inspected = true;
       rec.sec10[field] = val;
       saveState();
-      renderBuildingTabs();
     }
 
     function handleSec10Photo(event, roomNum) {
       const file = event.target.files?.[0];
       if (!file) return;
-      const reader = new FileReader();
-      reader.onload = function(e) {
-        const img = new Image();
-        img.onload = function() {
-          const canvas = document.createElement('canvas');
-          const MAX_W = 720;
-          let w = img.width;
-          let h = img.height;
-          if (w > MAX_W) {
-            h = Math.round((h * MAX_W) / w);
-            w = MAX_W;
-          }
-          canvas.width = w;
-          canvas.height = h;
-          canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-          const rec = ensureRoomRecord(roomNum);
-          rec.inspected = true;
-          rec.sec10.photoData = canvas.toDataURL('image/jpeg', 0.65);
-          rec.sec10.photoChecked = true;
-          saveState();
-          renderAll();
-          showToast('사진이 첨부되었습니다.');
-        };
-        img.src = e.target.result;
-      };
-      reader.readAsDataURL(file);
+      compressImageFile(file, (dataUrl) => {
+        const rec = ensureRoomRecord(roomNum);
+        rec.inspected = true;
+        rec.sec10.photoData = dataUrl;
+        rec.sec10.photoChecked = true;
+        saveState();
+        renderAll();
+        showToast('특이사항 사진 첨부 완료');
+      });
     }
 
     function removeSec10Photo(roomNum) {
@@ -1337,7 +1463,7 @@
     }
 
     // =========================================================================
-    // 6. 이상 내역 집계 · 카톡 보고 복사 · CSV 엑셀 · JSON 백업
+    // 6. 이상 집계 · 카톡 보고 복사 · UTF-8 BOM CSV 엑셀 · JSON 백업
     // =========================================================================
     function collectAllDefects() {
       const list = [];
@@ -1352,12 +1478,12 @@
           if (entry && entry.status === 'issue') {
             list.push({
               buildingId: room.buildingId,
-              complex: room.complex,
+              complex: room.complexFull,
               roomNum: room.roomNum,
               facility: `${meta.subTitle} - ${meta.label}`,
               symptom: entry.symptom || '',
               action: entry.action || '수리/교체 요청',
-              hasPhoto: !!(rec.sec10?.photoData || rec.sec10?.photoChecked)
+              hasPhoto: !!(entry.photoData || rec.sec10?.photoData || rec.sec10?.photoChecked)
             });
           }
         });
@@ -1365,7 +1491,7 @@
         if (rec.sec10 && (rec.sec10.facility?.trim() || rec.sec10.symptom?.trim())) {
           list.push({
             buildingId: room.buildingId,
-            complex: room.complex,
+            complex: room.complexFull,
             roomNum: room.roomNum,
             facility: `[특이사항] ${rec.sec10.facility || '기타 시설'}`,
             symptom: rec.sec10.symptom || '',
@@ -1389,17 +1515,8 @@
       if (defects.length === 0) {
         text += `✅ 점검 완료 호실 내 특이사항 및 시설 이상 없음.`;
       } else {
-        const grouped = {};
         defects.forEach(d => {
-          const key = `[${d.buildingId} ${d.roomNum}호]`;
-          if (!grouped[key]) grouped[key] = [];
-          grouped[key].push(d);
-        });
-
-        Object.keys(grouped).forEach(key => {
-          grouped[key].forEach(d => {
-            text += `${key} ${d.facility} - ${d.symptom || '이상 발견'} / 조치: ${d.action}${d.hasPhoto ? ' (사진O)' : ''}\n`;
-          });
+          text += `[${d.buildingId} ${d.roomNum}호] ${d.facility} - ${d.symptom || '이상 발견'} / 조치: ${d.action}${d.hasPhoto ? ' (사진O)' : ''}\n`;
         });
       }
 
@@ -1411,7 +1528,7 @@
       ta.select();
       try {
         document.execCommand('copy');
-        showToast('카톡/행정실 보고용 텍스트가 복사되었습니다!');
+        showToast('카톡/행정실 보고용 텍스트 복사 완료!');
       } catch (e) {
         showToast('복사에 실패했습니다.', 'error');
       }
@@ -1431,7 +1548,7 @@
         const statusLabel = st.status === 'issue' ? '이상발견' : st.status === 'normal' ? '정상완료' : '미점검';
         lines.push([
           r.buildingId,
-          r.complex,
+          r.complexFull,
           r.gender,
           `${r.floor}층`,
           `${r.roomNum}호`,
@@ -1499,7 +1616,7 @@
           saveState();
           renderAll();
           closeDataModal();
-          showToast('백업 데이터를 성공적으로 복원했습니다!');
+          showToast('백업 데이터를 복원했습니다!');
         } catch (err) {
           showToast('올바른 JSON 백업 파일이 아닙니다.', 'error');
         }
@@ -1533,13 +1650,13 @@
     function showToast(msg, type = 'success') {
       const box = document.getElementById('toastContainer');
       const el = document.createElement('div');
-      el.className = `${type === 'error' ? 'bg-rose-600' : 'bg-slate-900'} text-white px-4 py-2.5 rounded-xl shadow-lg text-xs sm:text-sm font-bold transition-opacity duration-300 text-center`;
+      el.className = `${type === 'error' ? 'bg-rose-600' : 'bg-slate-900'} text-white px-3.5 py-2 rounded-xl shadow-lg text-xs font-extrabold transition-opacity duration-300 text-center whitespace-nowrap`;
       el.textContent = msg;
       box.appendChild(el);
       setTimeout(() => {
         el.style.opacity = '0';
         setTimeout(() => el.remove(), 300);
-      }, 2200);
+      }, 2000);
     }
 
     window.addEventListener('DOMContentLoaded', () => {
