@@ -637,6 +637,8 @@
       living: ['센서등/전등 불량', '냉장고 오염/고장', '전자레인지 오염', '천장/벽면 누수', '블라인드/창문 파손', '청소불량']
     };
 
+    const WIFI_QUICK_TAGS = ['SSID 안뜸', '인터넷 끊김', '공유기 전원불량', '호실명 불일치', '속도 저하', '공유기 파손'];
+
     const ROOM_SECTIONS = [
       {
         secId: 'r_s1',
@@ -1010,6 +1012,28 @@
         arr.unshift(sp.photoData);
       }
       return arr.filter(Boolean);
+    }
+
+    function getSeatNumbers(obj) {
+      if (!obj || !Array.isArray(obj.seats)) return [];
+      return [...new Set(obj.seats.map(String).filter(s => ['1', '2', '3'].includes(s)))].sort();
+    }
+
+    function formatSeatLabel(unitCode, seats) {
+      const arr = Array.isArray(seats) ? seats : [];
+      if (!unitCode || arr.length === 0) return '';
+      return arr.map(s => `${unitCode}-${s}`).join(', ');
+    }
+
+    function getPreviousRouterMemo(uid, currentRound) {
+      if (!uid || currentRound <= 1) return { memo: '', fromRound: null };
+      for (let r = currentRound - 1; r >= 1; r--) {
+        const memo = state.roundData[r]?.[uid]?.extras?.routerMemo;
+        if (typeof memo === 'string' && memo.trim()) {
+          return { memo: memo.trim(), fromRound: r };
+        }
+      }
+      return { memo: '', fromRound: null };
     }
 
     function loadState() {
@@ -1452,18 +1476,20 @@
           if (meta?.allowNA && rec.extras?.blindNA) return;
           const entry = rec.checks?.[id];
           if (entry && entry.status === 'issue') {
+            const seatStr = unit.type === 'room' ? formatSeatLabel(unit.code, getSeatNumbers(entry)) : '';
             prevIssues.push({
               round: r,
-              label: meta.label,
+              label: seatStr ? `[${seatStr}] ${meta.label}` : meta.label,
               symptom: entry.symptom || '이상 발견',
               action: entry.action || '수리/교체 요청'
             });
           }
         });
         if (rec.special && (rec.special.facility?.trim() || rec.special.symptom?.trim())) {
+          const spSeatStr = unit.type === 'room' ? formatSeatLabel(unit.code, getSeatNumbers(rec.special)) : '';
           prevIssues.push({
             round: r,
-            label: `[특이사항] ${rec.special.facility || '기타'}`,
+            label: `[특이사항${spSeatStr ? ` · ${spSeatStr}` : ''}] ${rec.special.facility || '기타'}`,
             symptom: rec.special.symptom || '이상 발견',
             action: rec.special.action || '확인 필요'
           });
@@ -1525,6 +1551,15 @@
     }
 
     function renderAll() {
+      const activeEl = document.activeElement;
+      const isTypingInMain = activeEl &&
+        (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA') &&
+        document.getElementById('mainContainer')?.contains(activeEl);
+      if (isTypingInMain) {
+        updateInspectorBadge();
+        renderTopNav();
+        return;
+      }
       updateInspectorBadge();
       const activeUnit = state.selectedUid ? UNIT_MAP[state.selectedUid] : null;
       const defaultHeader = document.getElementById('defaultHeaderBar');
@@ -1889,19 +1924,29 @@
             `).join('')}
           </div>
 
-          <input type="text" value="${escapeHtml(state.searchQuery)}" oninput="setSearchQuery(this.value)" placeholder="🔍 호실·화장실·거실 검색 (예: 203, 거실, 문쪽, 누수, 단기)" class="w-full h-9 px-3 rounded-xl border border-slate-300 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <div class="relative">
+            <input id="corridorSearchInput" type="text" value="${escapeHtml(state.searchQuery)}" oninput="setSearchQuery(this.value)" placeholder="🔍 호실·화장실·거실 검색 (예: 203, 거실, 문쪽, 누수, 단기)" class="w-full h-9 pl-3 pr-8 rounded-xl border border-slate-300 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <button id="corridorSearchClearBtn" type="button" onclick="clearSearchQuery()" class="${state.searchQuery ? '' : 'hidden '}absolute right-2 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-600 text-[11px] font-extrabold flex items-center justify-center">✕</button>
+          </div>
         </section>
 
-        <div class="space-y-3.5">
-          ${units.length === 0 ? `
-            <div class="bg-white rounded-2xl border border-slate-200 py-10 text-center text-xs text-slate-400 font-semibold shadow-sm">
-              조건에 해당하는 점검 구역이 없습니다.
-            </div>
-          ` : renderFloorGroupedCards(bConfig, units, effRound)}
+        <div id="corridorUnitsContainer" class="space-y-3.5">
+          ${renderCorridorUnitsHtml(bConfig, units, effRound)}
         </div>
       `;
 
       container.innerHTML = html;
+    }
+
+    function renderCorridorUnitsHtml(bConfig, units, effRound) {
+      if (units.length === 0) {
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200 py-10 text-center text-xs text-slate-400 font-semibold shadow-sm">
+            조건에 해당하는 점검 구역이 없습니다.
+          </div>
+        `;
+      }
+      return renderFloorGroupedCards(bConfig, units, effRound);
     }
 
     function renderFloorGroupedCards(bConfig, filteredUnits, effRound) {
@@ -2036,6 +2081,17 @@
       if (state.currentRound !== effRound) state.currentRound = effRound;
 
       const rec = ensureUnitRecord(effRound, unit.uid);
+      if (!rec.extras) rec.extras = { blindNA: false, multitapCollected: false, dryerCollected: false, routerMemo: '' };
+      let routerInheritedFrom = null;
+      if (unit.type === 'room' && effRound > 1) {
+        const prevRouter = getPreviousRouterMemo(unit.uid, effRound);
+        if (!rec.extras.routerMemo && !rec.extras.routerMemoCleared && prevRouter.memo) {
+          rec.extras.routerMemo = prevRouter.memo;
+          routerInheritedFrom = prevRouter.fromRound;
+        } else if (rec.extras.routerMemo && prevRouter.memo && rec.extras.routerMemo.trim() === prevRouter.memo) {
+          routerInheritedFrom = prevRouter.fromRound;
+        }
+      }
       const st = getUnitStatus(unit.uid, effRound);
       const prevIssues = effRound > 1 ? getPreviousRoundIssues(unit.uid, effRound) : [];
       const sections = SECTIONS_BY_TYPE[unit.type] || [];
@@ -2186,9 +2242,14 @@
               ` : ''}
 
               ${grp.extraInput ? `
-                <div class="flex items-center gap-2 bg-slate-50 p-2 rounded-xl border border-slate-200">
-                  <label class="text-xs font-extrabold text-slate-700 whitespace-nowrap">${grp.extraInput.label}:</label>
-                  <input type="text" value="${escapeHtml(rec.extras?.[grp.extraInput.key] || '')}" oninput="updateExtraText('${unit.uid}', '${grp.extraInput.key}', this.value)" placeholder="${grp.extraInput.placeholder}" class="flex-1 h-9 px-2.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                <div class="bg-slate-50 p-2 rounded-xl border border-slate-200 space-y-1.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <label class="text-xs font-extrabold text-slate-700 whitespace-nowrap">${grp.extraInput.label}</label>
+                    ${grp.extraInput.key === 'routerMemo' && routerInheritedFrom ? `
+                      <span class="px-2 py-0.5 rounded-md bg-indigo-100 text-indigo-800 text-[10px] font-extrabold whitespace-nowrap">⚡ ${routerInheritedFrom}차 자동 불러옴</span>
+                    ` : ''}
+                  </div>
+                  <input type="text" value="${escapeHtml(rec.extras?.[grp.extraInput.key] || '')}" oninput="updateExtraText('${unit.uid}', '${grp.extraInput.key}', this.value)" placeholder="${grp.extraInput.placeholder}" class="w-full h-9 px-2.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500" />
                 </div>
               ` : ''}
 
@@ -2222,10 +2283,32 @@
 
                 ${isIssue ? `
                   <div class="pt-2.5 border-t border-rose-200 space-y-2.5">
+                    ${unit.type === 'room' ? (() => {
+                      const seatOptions = unit.isNew ? ['1', '2', '3'] : ['1', '2'];
+                      return `
+                      <div>
+                        <div class="text-[11px] font-extrabold text-indigo-800 mb-1.5">🪑 문제 자리 선택 (복수 선택 · 책상/옷장/의자 등)</div>
+                        <div class="grid ${seatOptions.length === 3 ? 'grid-cols-3' : 'grid-cols-2'} gap-1.5">
+                          ${seatOptions.map(sNum => {
+                            const selected = getSeatNumbers(entry).includes(sNum);
+                            return `
+                              <button type="button" onclick="toggleItemSeat('${unit.uid}', '${it.id}', '${sNum}')" class="h-9 px-2 rounded-xl border text-xs font-extrabold whitespace-nowrap active:scale-95 transition ${
+                                selected
+                                  ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+                                  : 'bg-white text-slate-700 border-slate-300 hover:bg-indigo-50'
+                              }">
+                                ${selected ? '✓ ' : ''}${unit.code}-${sNum}
+                              </button>
+                            `;
+                          }).join('')}
+                        </div>
+                      </div>
+                      `;
+                    })() : ''}
                     <div>
-                      <div class="text-[11px] font-extrabold text-rose-800 mb-1.5">⚡ 원터치 증상 선택</div>
+                      <div class="text-[11px] font-extrabold text-rose-800 mb-1.5">${sec.secId === 'r_s6' ? '📶 와이파이 원터치 증상 선택' : '⚡ 원터치 증상 선택'}</div>
                       <div class="grid grid-cols-3 gap-1.5">
-                        ${quickTags.map(tag => `
+                        ${(sec.secId === 'r_s6' ? WIFI_QUICK_TAGS : quickTags).map(tag => `
                           <button type="button" onclick="appendQuickTag('${unit.uid}', '${it.id}', '${tag}')" class="h-8 px-1.5 rounded-lg bg-white border border-rose-300 hover:bg-rose-100 active:scale-95 text-rose-800 text-[11px] font-extrabold whitespace-nowrap truncate">
                             + ${tag}
                           </button>
@@ -2296,6 +2379,29 @@
                 <input type="text" value="${escapeHtml(sp.facility || '')}" oninput="updateSpecial('${unit.uid}', 'facility', this.value)" placeholder="예: 도어락, 창틀, 배수구" class="w-full h-9 px-2.5 rounded-xl border border-slate-300 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-amber-500" />
               </div>
             </div>
+
+            ${unit.type === 'room' ? (() => {
+              const seatOptions = unit.isNew ? ['1', '2', '3'] : ['1', '2'];
+              return `
+              <div>
+                <label class="block text-[11px] font-extrabold text-indigo-800 mb-1">🪑 문제 자리 선택 (복수 선택 · 책상/옷장/의자 등)</label>
+                <div class="grid ${seatOptions.length === 3 ? 'grid-cols-3' : 'grid-cols-2'} gap-1.5">
+                  ${seatOptions.map(sNum => {
+                    const selected = getSeatNumbers(sp).includes(sNum);
+                    return `
+                      <button type="button" onclick="toggleSpecialSeat('${unit.uid}', '${sNum}')" class="h-9 px-2 rounded-xl border text-xs font-extrabold whitespace-nowrap active:scale-95 transition ${
+                        selected
+                          ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+                          : 'bg-white text-slate-700 border-slate-300 hover:bg-indigo-50'
+                      }">
+                        ${selected ? '✓ ' : ''}${unit.code}-${sNum}
+                      </button>
+                    `;
+                  }).join('')}
+                </div>
+              </div>
+              `;
+            })() : ''}
 
             <div>
               <label class="block text-[11px] font-extrabold text-slate-700 mb-1">이상 증상</label>
@@ -2400,6 +2506,7 @@
                     <div class="flex items-center gap-1.5 flex-wrap">
                       <span class="px-1.5 py-0.5 rounded bg-slate-800 text-white text-[10px] font-extrabold whitespace-nowrap">${d.round}차</span>
                       <span class="px-2 py-0.5 rounded-md ${badge.cls} text-xs font-extrabold whitespace-nowrap">${escapeHtml(d.fullTitle)}</span>
+                      ${d.seatLabel ? `<span class="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-800 text-[11px] font-extrabold whitespace-nowrap">🪑 ${escapeHtml(d.seatLabel)}</span>` : ''}
                       <span class="text-xs font-extrabold text-slate-900">${escapeHtml(d.facility)}</span>
                     </div>
                     ${d.photoCount > 0 ? `<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-extrabold whitespace-nowrap shrink-0">📷 사진 ${d.photoCount}장</span>` : ''}
@@ -2511,7 +2618,47 @@
 
     function setSearchQuery(q) {
       state.searchQuery = q;
-      renderBuildingCorridorView(state.activeTab);
+      const clearBtn = document.getElementById('corridorSearchClearBtn');
+      if (clearBtn) clearBtn.classList.toggle('hidden', !q);
+
+      const unitsBox = document.getElementById('corridorUnitsContainer');
+      const bConfig = BUILDING_CONFIG.find(b => b.id === state.activeTab);
+      if (!unitsBox || !bConfig) {
+        renderBuildingCorridorView(state.activeTab);
+        return;
+      }
+
+      const effRound = getEffectiveRound(state.activeTab, state.currentRound);
+      let units = ALL_UNITS.filter(u => u.buildingId === state.activeTab);
+      if (state.floorFilter !== 'all') {
+        units = units.filter(u => String(u.floor) === String(state.floorFilter));
+      }
+      if (state.typeFilter !== 'all') {
+        units = units.filter(u => u.type === state.typeFilter);
+      }
+      if (state.statusFilter !== 'all') {
+        units = units.filter(u => getUnitStatus(u.uid, effRound).status === state.statusFilter);
+      }
+      if (q.trim()) {
+        const term = q.trim();
+        units = units.filter(u =>
+          u.code.includes(term) ||
+          u.cardTitle.includes(term) ||
+          u.lineLabel.includes(term) ||
+          (u.isLeakHistory && '기존누수방'.includes(term)) ||
+          (isUnitLocked(u.uid) && getUnitLockReason(u.uid).includes(term))
+        );
+      }
+      unitsBox.innerHTML = renderCorridorUnitsHtml(bConfig, units, effRound);
+    }
+
+    function clearSearchQuery() {
+      const inp = document.getElementById('corridorSearchInput');
+      if (inp) {
+        inp.value = '';
+        inp.focus();
+      }
+      setSearchQuery('');
     }
 
     function setIssueRoundFilter(r) {
@@ -2843,6 +2990,38 @@
       renderAll();
     }
 
+    function toggleItemSeat(uid, itemId, seatNum) {
+      const r = state.currentRound;
+      const rec = ensureUnitRecord(r, uid);
+      rec.inspected = true;
+      if (!rec.checks[itemId]) rec.checks[itemId] = { status: 'issue', symptom: '', action: '수리/교체 요청', photos: [], seats: [] };
+      const seats = getSeatNumbers(rec.checks[itemId]);
+      const idx = seats.indexOf(String(seatNum));
+      if (idx >= 0) seats.splice(idx, 1);
+      else seats.push(String(seatNum));
+      seats.sort();
+      rec.checks[itemId].seats = seats;
+      scheduleUnitSync(r, uid);
+      renderAll();
+    }
+
+    function toggleSpecialSeat(uid, seatNum) {
+      const r = state.currentRound;
+      const rec = ensureUnitRecord(r, uid);
+      rec.inspected = true;
+      if (!rec.special) {
+        rec.special = { facility: '', symptom: '', action: '수리/교체 요청', photos: [], photoChecked: false, seats: [] };
+      }
+      const seats = getSeatNumbers(rec.special);
+      const idx = seats.indexOf(String(seatNum));
+      if (idx >= 0) seats.splice(idx, 1);
+      else seats.push(String(seatNum));
+      seats.sort();
+      rec.special.seats = seats;
+      scheduleUnitSync(r, uid);
+      renderAll();
+    }
+
     function updateCheckDetail(uid, itemId, field, value) {
       const r = state.currentRound;
       const rec = ensureUnitRecord(r, uid);
@@ -3036,6 +3215,9 @@
       rec.inspected = true;
       if (!rec.extras) rec.extras = {};
       rec.extras[key] = value;
+      if (key === 'routerMemo') {
+        rec.extras.routerMemoCleared = !String(value || '').trim();
+      }
       scheduleUnitSync(r, uid);
     }
 
@@ -3071,12 +3253,15 @@
             const entry = rec.checks?.[id];
             if (entry && entry.status === 'issue') {
               const photos = getEntryPhotos(entry);
+              const seats = unit.type === 'room' ? getSeatNumbers(entry) : [];
               list.push({
                 uid: unit.uid,
                 round: r,
                 buildingId: unit.buildingId,
                 unitType: unit.type,
                 fullTitle: unit.fullTitle,
+                seats,
+                seatLabel: formatSeatLabel(unit.code, seats),
                 facility: `${meta.subTitle} - ${meta.label}`,
                 symptom: entry.symptom || '',
                 action: entry.action || '수리/교체 요청',
@@ -3090,12 +3275,15 @@
           const sp = rec.special;
           if (sp && (sp.facility?.trim() || sp.symptom?.trim())) {
             const spPhotos = getSpecialPhotos(sp);
+            const spSeats = unit.type === 'room' ? getSeatNumbers(sp) : [];
             list.push({
               uid: unit.uid,
               round: r,
               buildingId: unit.buildingId,
               unitType: unit.type,
               fullTitle: unit.fullTitle,
+              seats: spSeats,
+              seatLabel: formatSeatLabel(unit.code, spSeats),
               facility: `[특이사항] ${sp.facility?.trim() || '기타 시설'}`,
               symptom: sp.symptom || '',
               action: sp.action || '수리/교체 요청',
@@ -3148,7 +3336,7 @@
       } else {
         lines.push(`🚨 이상 및 특이사항 (${allDefects.length}건)`);
         allDefects.forEach((d, idx) => {
-          lines.push(`${idx + 1}. ${d.fullTitle} | ${d.facility}`);
+          lines.push(`${idx + 1}. ${d.fullTitle}${d.seatLabel ? ` (${d.seatLabel})` : ''} | ${d.facility}`);
           lines.push(`   - 증상: ${d.symptom || '상세 미기입'}`);
           lines.push(`   - 조치: ${d.action}${d.photoCount > 0 ? ` (사진 ${d.photoCount}장)` : ''}`);
         });
@@ -3171,7 +3359,7 @@
 
     function exportCSV() {
       const defects = collectAllDefects();
-      const headers = ['차수', '동', '공간구분', '대상위치', '점검항목/시설물', '이상증상', '조치필요사항', '사진수', '사진링크(URL)', '점검자'];
+      const headers = ['차수', '동', '공간구분', '대상위치', '세부자리', '점검항목/시설물', '이상증상', '조치필요사항', '사진수', '사진링크(URL)', '점검자'];
       const typeKor = { room: '호실', restroom: '화장실', living: '거실' };
 
       const csvRows = [headers.join(',')];
@@ -3188,6 +3376,7 @@
           d.buildingId,
           typeKor[d.unitType] || d.unitType,
           d.fullTitle,
+          d.seatLabel || '',
           d.facility,
           d.symptom || '',
           d.action || '',
@@ -3384,6 +3573,7 @@
                   <span class="px-1.5 py-0.5 rounded bg-slate-900 text-white text-[11px] font-extrabold">${idx + 1}</span>
                   <span class="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-800 text-[11px] font-extrabold">${d.round}차</span>
                   <span class="text-sm font-extrabold text-slate-900">${escapeHtml(d.fullTitle)}</span>
+                  ${d.seatLabel ? `<span class="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-800 text-[11px] font-extrabold">🪑 ${escapeHtml(d.seatLabel)}</span>` : ''}
                   <span class="text-xs font-bold text-slate-500">(${typeKor[d.unitType] || d.unitType})</span>
                 </div>
                 <span class="text-[11px] font-bold text-slate-500">${d.updatedBy ? `점검자: ${escapeHtml(d.updatedBy)}` : ''}</span>
