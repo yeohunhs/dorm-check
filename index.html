@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>성빈학사 1~6동 시설 점검 시스템</title>
+  <title>성빈학사 시설 점검 시스템</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
@@ -3829,7 +3829,7 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      const dateStr = new Date().toISOString().slice(0, 10);
+      const dateStr = getTimestampForFilename();
       a.download = `성빈학사_호실시설점검_${targetRound}차_${dateStr}.xlsx`;
       document.body.appendChild(a);
       a.click();
@@ -3872,7 +3872,7 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      const dateStr = new Date().toISOString().slice(0, 10);
+      const dateStr = getTimestampForFilename();
       a.download = `성빈학사_시설점검_이상목록_${dateStr}.csv`;
       document.body.appendChild(a);
       a.click();
@@ -3945,7 +3945,7 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      const dateStr = new Date().toISOString().slice(0, 10);
+      const dateStr = getTimestampForFilename();
       a.download = `성빈학사_점검백업_${dateStr}.json`;
       document.body.appendChild(a);
       a.click();
@@ -4000,6 +4000,16 @@
         el.style.opacity = '0';
         setTimeout(() => el.remove(), 300);
       }, 2400);
+    }
+
+    function getTimestampForFilename() {
+      const now = new Date();
+      const yyyy = now.getFullYear();
+      const mm = String(now.getMonth() + 1).padStart(2, '0');
+      const dd = String(now.getDate()).padStart(2, '0');
+      const hh = String(now.getHours()).padStart(2, '0');
+      const min = String(now.getMinutes()).padStart(2, '0');
+      return `${yyyy}-${mm}-${dd}_${hh}시${min}분`;
     }
 
     function escapeHtml(str) {
@@ -4258,7 +4268,7 @@ ${bodyHtml}
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      const dateStr = new Date().toISOString().slice(0, 10);
+      const dateStr = getTimestampForFilename();
       a.download = `성빈학사_호실시설점검_사진대지_${lastReportScopeLabel}_${dateStr}.doc`;
       document.body.appendChild(a);
       a.click();
