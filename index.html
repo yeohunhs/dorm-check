@@ -6,6 +6,7 @@
   <title>성빈학사 1~6동 시설 점검 시스템</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
   <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
   <style>
     :root {
@@ -26,8 +27,58 @@
     .safe-footer {
       padding-bottom: calc(10px + var(--safe-bottom));
     }
+    .hwp-page-sheet {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 20px;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
+    }
+    .hwp-page-title {
+      text-align: center;
+      font-size: 16px;
+      font-weight: 800;
+      color: #0f172a;
+      margin-bottom: 10px;
+      letter-spacing: 0.02em;
+    }
+    .hwp-photo-table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+    .hwp-photo-table td {
+      border: 1px solid #334155;
+      vertical-align: middle;
+      text-align: center;
+    }
+    .hwp-photo-cell {
+      height: 66mm;
+      padding: 4px;
+      background: #ffffff;
+    }
+    .hwp-photo-cell img {
+      max-width: 100%;
+      max-height: 63mm;
+      width: auto;
+      height: auto;
+      object-fit: contain;
+      display: block;
+      margin: 0 auto;
+    }
+    .hwp-desc-cell {
+      height: 14mm;
+      padding: 4px 6px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #0f172a;
+      line-height: 1.3;
+      word-break: keep-all;
+      background: #f8fafc;
+    }
     @media print {
-      @page { size: A4; margin: 12mm; }
+      @page { size: A4 portrait; margin: 10mm; }
       body { background: #ffffff !important; padding-bottom: 0 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
       body > *:not(#printReportOverlay) { display: none !important; }
       #printReportOverlay {
@@ -47,10 +98,29 @@
         max-width: 100% !important;
         padding: 0 !important;
         margin: 0 !important;
+        background: transparent !important;
       }
-      .print-avoid-break {
-        break-inside: avoid;
-        page-break-inside: avoid;
+      .hwp-page-sheet {
+        border: none !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        page-break-after: always;
+        break-after: page;
+      }
+      .hwp-page-sheet:last-child {
+        page-break-after: auto;
+        break-after: auto;
+      }
+      .hwp-photo-cell {
+        height: 70mm !important;
+      }
+      .hwp-photo-cell img {
+        max-height: 67mm !important;
+      }
+      .hwp-desc-cell {
+        height: 14mm !important;
       }
     }
   </style>
@@ -111,7 +181,7 @@
         <button onclick="copyKakaoReport()" class="h-8 px-2 sm:px-2.5 rounded-lg bg-amber-500 hover:bg-amber-600 active:scale-95 text-white text-[11px] sm:text-xs font-extrabold whitespace-nowrap shadow-sm transition">
           📋 보고
         </button>
-        <button onclick="exportCSV()" class="h-8 px-2 sm:px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-[11px] sm:text-xs font-extrabold whitespace-nowrap shadow-sm transition">
+        <button onclick="exportFacilityExcel()" class="h-8 px-2 sm:px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-[11px] sm:text-xs font-extrabold whitespace-nowrap shadow-sm transition">
           엑셀
         </button>
         <button onclick="openDataModal()" class="h-8 px-2 rounded-lg bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 text-[11px] sm:text-xs font-bold whitespace-nowrap transition">
@@ -293,8 +363,16 @@
           ☁️ 내 기기 기존 점검 기록 → 서버로 올리기
         </button>
 
+        <button onclick="closeDataModal(); exportFacilityExcel();" class="touch-btn w-full rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold text-xs sm:text-sm whitespace-nowrap transition">
+          📊 시설팀 제출용 엑셀 양식 (.xlsx) 다운로드
+        </button>
+
         <button onclick="closeDataModal(); openPrintReport(false);" class="touch-btn w-full rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-xs sm:text-sm whitespace-nowrap transition">
-          🖨️ 사진 포함 이상 보고서 인쇄 / PDF 저장
+          🖨️ 사진대지 보고서 (3×6 양식 · PDF / 한글 저장)
+        </button>
+
+        <button onclick="exportCSV()" class="touch-btn w-full rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-800 font-bold text-xs sm:text-sm whitespace-nowrap transition">
+          📑 이상목록 단순 CSV 다운로드 (사진 URL 포함)
         </button>
 
         <button onclick="exportJSON()" class="touch-btn w-full rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs sm:text-sm whitespace-nowrap transition">
@@ -334,23 +412,26 @@
     </div>
   </div>
 
-  <!-- 사진 포함 이상 보고서 인쇄 / PDF 미리보기 오버레이 -->
-  <div id="printReportOverlay" class="fixed inset-0 z-[90] hidden bg-slate-900/80 backdrop-blur-sm overflow-y-auto p-3 sm:p-6">
-    <div id="printReportToolbar" class="max-w-3xl mx-auto mb-3 bg-white rounded-2xl border border-slate-200 p-3 shadow-lg flex items-center justify-between gap-2 sticky top-0 z-10">
+  <!-- 사진 포함 이상 보고서 (한글 3×6 사진대지 양식 · PDF / HWP 호환 .doc) -->
+  <div id="printReportOverlay" class="fixed inset-0 z-[90] hidden bg-slate-900/85 backdrop-blur-sm overflow-y-auto p-3 sm:p-6">
+    <div id="printReportToolbar" class="max-w-4xl mx-auto mb-3 bg-white rounded-2xl border border-slate-200 p-3 shadow-lg flex flex-wrap items-center justify-between gap-2 sticky top-0 z-10">
       <div class="min-w-0">
-        <div class="text-xs sm:text-sm font-extrabold text-slate-900 truncate">🖨️ 사진 포함 이상 보고서 (A4 인쇄 · PDF 저장)</div>
-        <div class="text-[11px] text-slate-500 truncate">인쇄 창에서 대상을 [PDF로 저장]으로 선택하면 파일로 저장됩니다.</div>
+        <div class="text-xs sm:text-sm font-extrabold text-slate-900 truncate">🖨️ 호실시설점검 사진대지 (가로3×세로6 · 자동 압축)</div>
+        <div id="printReportStatusText" class="text-[11px] text-slate-500 truncate">동별 페이지 분리(1동-1, 1동-2...) · 사진 자동 경량 압축 적용</div>
       </div>
-      <div class="flex items-center gap-1.5 shrink-0">
-        <button onclick="window.print()" class="h-9 px-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white text-xs font-extrabold whitespace-nowrap shadow-sm">
-          🖨️ 인쇄 / PDF 저장
+      <div class="flex items-center gap-1.5 shrink-0 flex-wrap">
+        <button id="downloadHwpDocBtn" onclick="downloadHwpDocReport()" class="h-9 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs font-extrabold whitespace-nowrap shadow-sm">
+          📄 한글(HWP)·워드 저장 (.doc)
+        </button>
+        <button onclick="window.print()" class="h-9 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white text-xs font-extrabold whitespace-nowrap shadow-sm">
+          🖨️ PDF 저장 / 인쇄
         </button>
         <button onclick="closePrintReport()" class="h-9 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-extrabold whitespace-nowrap">
           닫기 ✕
         </button>
       </div>
     </div>
-    <div id="printReportPaper" class="max-w-3xl mx-auto bg-white rounded-2xl border border-slate-200 shadow-2xl p-5 sm:p-8 text-slate-900">
+    <div id="printReportPaper" class="max-w-4xl mx-auto text-slate-900">
       <div id="printReportContent"></div>
     </div>
   </div>
@@ -946,6 +1027,78 @@
       room: ROOM_SECTIONS,
       restroom: RESTROOM_SECTIONS,
       living: LIVING_SECTIONS
+    };
+
+    // 시설 점검 확인사항(1~9번) 기준 엑셀 범주 및 간략 요약 매핑
+    const ITEM_EXCEL_META = {
+      // 1. 벽면 및 천장·바닥 (건축)
+      r_1_1_1: { cat: 1, subject: '벽면/천장', short: '벽면/천장 누수' },
+      r_1_1_2: { cat: 1, subject: '벽면/천장', short: '누수 얼룩/페인트 벗겨짐' },
+      r_1_2_1: { cat: 1, subject: '블라인드', short: '블라인드 고정 불량' },
+      r_1_2_2: { cat: 1, subject: '블라인드', short: '블라인드 파손' },
+      r_1_2_3: { cat: 1, subject: '블라인드', short: '블라인드 작동 불량' },
+      r_1_3_1: { cat: 1, subject: '천장 택스', short: '천장 택스 갈라짐' },
+      r_1_3_2: { cat: 1, subject: '천장 택스', short: '천장 택스 파손' },
+      r_1_3_3: { cat: 1, subject: '천장 택스', short: '천장 택스 구멍/누락' },
+      r_1_4_1: { cat: 1, subject: '바닥', short: '바닥 들뜸' },
+      r_1_4_2: { cat: 1, subject: '바닥', short: '바닥 파손' },
+      // 2. 가구 및 비품 (목공)
+      r_2_1_1: { cat: 2, subject: '서랍', short: '서랍 잠금장치 불량' },
+      r_2_1_2: { cat: 2, subject: '서랍', short: '서랍 파손/개폐 불량' },
+      r_2_2_1: { cat: 2, subject: '의자', short: '의자 바퀴/손잡이 파손' },
+      r_2_2_2: { cat: 2, subject: '의자', short: '의자 등받이/좌판 파손' },
+      r_2_3_1: { cat: 2, subject: '옷장', short: '옷장 문/경첩 파손' },
+      r_2_3_2: { cat: 2, subject: '옷장', short: '옷장 바구니 없음' },
+      r_2_4_1: { cat: 2, subject: '신발장', short: '신발장 파손' },
+      // 3. 조명 시설 (전기)
+      r_3_1_1: { cat: 3, subject: '방 전등', short: '방 전등 불량' },
+      // 4. 냉방 및 화장실 (설비)
+      r_4_1_1: { cat: 4, subject: '에어컨', short: '에어컨 전원 불량' },
+      r_4_1_2: { cat: 4, subject: '에어컨', short: '에어컨 냉방 불량' },
+      r_4_1_3: { cat: 4, subject: '에어컨', short: '에어컨 이상 소음' },
+      // 5. 전기용품 및 생활 비품
+      r_5_1_1: { cat: 5, subject: '멀티탭', short: '멀티탭 수량 이상' },
+      r_5_1_2: { cat: 5, subject: '멀티탭', short: '멀티탭 작동 불량' },
+      r_5_2_1: { cat: 5, subject: '건조기', short: '건조기 수량 이상' },
+      // 6. 인터넷 및 통신
+      r_6_1_1: { cat: 6, subject: '와이파이', short: '와이파이 연결 불량' },
+      r_6_1_2: { cat: 6, subject: '공유기', short: '공유기 호실명 불일치' },
+      // 7. 창문 및 방충망
+      r_7_1_1: { cat: 7, subject: '방충망', short: '방충망 수량 부족' },
+      r_7_1_2: { cat: 7, subject: '방충망', short: '방충망 파손/구멍' },
+      r_7_1_3: { cat: 7, subject: '방충망', short: '방충망 여닫힘 불량' },
+      // 8. 커튼
+      r_8_1_1: { cat: 8, subject: '커튼', short: '커튼 작동 불량' },
+      r_8_1_2: { cat: 8, subject: '커튼', short: '커튼 원단/고리 파손' },
+      r_8_1_3: { cat: 8, subject: '커튼', short: '커튼 오염/얼룩' },
+      // 9. 청소 상태
+      r_9_1_1: { cat: 9, subject: '방 청소', short: '방 내부 청소 불량' },
+
+      // 화장실 (공용)
+      wc_1_1: { cat: 3, subject: '화장실 전등', short: '화장실 전등 불량' },
+      wc_1_2: { cat: 4, subject: '환풍기', short: '환풍기 작동 불량' },
+      wc_2_1: { cat: 4, subject: '비누받침대', short: '비누받침대 없음/파손' },
+      wc_2_2: { cat: 4, subject: '세면대', short: '세면대 배수/수전 불량' },
+      wc_3_1: { cat: 4, subject: '변기', short: '변기 물내림 불량' },
+      wc_3_2: { cat: 4, subject: '변기', short: '변기 막힘/파손' },
+      wc_4_1: { cat: 4, subject: '샤워실', short: '샤워실 배수 불량' },
+      wc_4_2: { cat: 4, subject: '샤워기', short: '샤워기 출수/호스 불량' },
+      wc_4_3: { cat: 4, subject: '샤워부스 받침대', short: '샤워부스 받침대 파손' },
+      wc_4_4: { cat: 4, subject: '샤워부스 문', short: '샤워부스 문 파손/불량' },
+      wc_5_1: { cat: 1, subject: '천장/벽 타일', short: '천장/벽 누수·타일 파손' },
+      wc_5_2: { cat: 9, subject: '화장실 청소', short: '바닥 파손/청소 불량' },
+
+      // 거실 (공용)
+      lv_1_1: { cat: 1, subject: '벽면/천장', short: '벽면/천장 누수·택스 파손' },
+      lv_1_2: { cat: 1, subject: '바닥', short: '바닥 들뜸/파손' },
+      lv_1_3: { cat: 1, subject: '블라인드', short: '블라인드 파손/고장' },
+      lv_1_4: { cat: 7, subject: '창문/방충망', short: '창문/방충망 파손' },
+      lv_2_1: { cat: 3, subject: '거실 전등', short: '거실 전등 불량' },
+      lv_2_2: { cat: 3, subject: '복도/센서등', short: '복도/센서등 불량' },
+      lv_3_1: { cat: 9, subject: '냉장고', short: '냉장고 오염/고장' },
+      lv_3_2: { cat: 9, subject: '전자레인지', short: '전자레인지 오염/고장' },
+      lv_3_3: { cat: 2, subject: '공용 가구/신발장', short: '공용 가구/신발장 파손' },
+      lv_4_1: { cat: 9, subject: '거실 청소', short: '거실 청소 불량' }
     };
 
     const ITEM_LOOKUP_BY_TYPE = { room: {}, restroom: {}, living: {} };
@@ -3134,7 +3287,7 @@
           img.onerror = () => resolve(null);
           img.onload = async () => {
             try {
-              const MAX_DIM = 1280;
+              const MAX_DIM = 960;
               let w = img.width;
               let h = img.height;
               if (w > MAX_DIM || h > MAX_DIM) {
@@ -3152,10 +3305,10 @@
               const ctx = canvas.getContext('2d');
               ctx.drawImage(img, 0, 0, w, h);
 
-              const dataUrl = canvas.toDataURL('image/jpeg', 0.78);
+              const dataUrl = canvas.toDataURL('image/jpeg', 0.68);
 
               if (sbClient && isServerConnected) {
-                const blob = await new Promise((res) => canvas.toBlob(res, 'image/jpeg', 0.78));
+                const blob = await new Promise((res) => canvas.toBlob(res, 'image/jpeg', 0.68));
                 if (blob) {
                   const safePrefix = String(prefix || 'photo').replace(/[^a-zA-Z0-9_-]/g, '_');
                   const filePath = `${safePrefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}.jpg`;
@@ -3254,14 +3407,19 @@
             if (entry && entry.status === 'issue') {
               const photos = getEntryPhotos(entry);
               const seats = unit.type === 'room' ? getSeatNumbers(entry) : [];
+              const conciseText = formatConciseIssueText(id, entry.symptom);
               list.push({
                 uid: unit.uid,
+                itemId: id,
+                cat: ITEM_EXCEL_META[id]?.cat || 10,
                 round: r,
                 buildingId: unit.buildingId,
                 unitType: unit.type,
+                unitCode: unit.code,
                 fullTitle: unit.fullTitle,
                 seats,
                 seatLabel: formatSeatLabel(unit.code, seats),
+                conciseText,
                 facility: `${meta.subTitle} - ${meta.label}`,
                 symptom: entry.symptom || '',
                 action: entry.action || '수리/교체 요청',
@@ -3276,14 +3434,19 @@
           if (sp && (sp.facility?.trim() || sp.symptom?.trim())) {
             const spPhotos = getSpecialPhotos(sp);
             const spSeats = unit.type === 'room' ? getSeatNumbers(sp) : [];
+            const spText = [sp.facility?.trim(), sp.symptom?.trim()].filter(Boolean).join(' ');
             list.push({
               uid: unit.uid,
+              itemId: 'special',
+              cat: 10,
               round: r,
               buildingId: unit.buildingId,
               unitType: unit.type,
+              unitCode: unit.code,
               fullTitle: unit.fullTitle,
               seats: spSeats,
               seatLabel: formatSeatLabel(unit.code, spSeats),
+              conciseText: spText || '특이사항',
               facility: `[특이사항] ${sp.facility?.trim() || '기타 시설'}`,
               symptom: sp.symptom || '',
               action: sp.action || '수리/교체 요청',
@@ -3355,6 +3518,324 @@
         document.body.removeChild(ta);
         showToast('보고용 요약이 복사되었습니다!');
       }
+    }
+
+    function formatConciseIssueText(itemId, symptom) {
+      const meta = ITEM_EXCEL_META[itemId];
+      const sym = String(symptom || '').trim();
+      if (!meta) return sym || '이상 발견';
+      if (!sym) return meta.short;
+      const keywords = ['누수', '블라인드', '택스', '텍스', '천장', '벽', '바닥', '서랍', '사물함', '의자', '옷장', '신발장', '전등', '조명', '형광등', '센서등', '에어컨', '멀티탭', '건조기', '와이파이', 'Wi-Fi', 'SSID', '공유기', '방충망', '커튼', '청소', '변기', '세면대', '샤워', '환풍기', '비누', '냉장고', '전자레인지', '문고리', '선반', '타일'];
+      const hasNoun = keywords.some(k => sym.includes(k));
+      if (hasNoun) return sym;
+      return `${meta.subject} ${sym}`;
+    }
+
+    function formatLocationForReport(unit, seats = []) {
+      if (!unit) return '';
+      if (unit.type === 'room') {
+        const seatStr = formatSeatLabel(unit.code, seats);
+        return seatStr || unit.code;
+      }
+      if (!unit.isNew) {
+        return unit.fullTitle; // 예: 4동 2층 거실, 4동 2층 화장실
+      }
+      // 신관 공용 공간: 5204-6 -> 5204~6, 문쪽 -> 현관 쪽, 거실쪽 -> 거실 쪽
+      const lineCode = unit.lineLabel.replace(' 라인', '').replace('-', '~');
+      if (unit.type === 'living') return `${lineCode} 거실`;
+      if (unit.uid.endsWith('_door')) return `${lineCode} 현관 쪽 화장실`;
+      if (unit.uid.endsWith('_living')) return `${lineCode} 거실 쪽 화장실`;
+      return unit.fullTitle.replace('-', '~');
+    }
+
+    function formatPhotoCaption(defect) {
+      const unit = UNIT_MAP[defect.uid];
+      const loc = formatLocationForReport(unit, defect.seats);
+      const desc = defect.conciseText || defect.symptom || '이상 발견';
+      return `${loc} ${desc}`.trim();
+    }
+
+    async function exportFacilityExcel() {
+      if (!window.ExcelJS) {
+        showToast('엑셀 라이브러리 로딩 실패로 CSV로 대체합니다.', 'error');
+        exportCSV();
+        return;
+      }
+
+      const targetRound = state.activeTab === 'overview' ? state.overviewRound : state.currentRound;
+      showToast(`${targetRound}차 시설팀 제출용 엑셀(.xlsx) 생성 중...`);
+
+      const wb = new window.ExcelJS.Workbook();
+      wb.creator = inspectorName || '성빈학사 시설 점검 시스템';
+      wb.created = new Date();
+
+      const sheetNameMap = {
+        '1동': '1생활관남(1동)',
+        '2동': '1생활관남(2동)',
+        '3동': '1생활관여(3동)',
+        '4동': '1생활관여(4동)',
+        '5동': '2생활관남(5동)',
+        '6동': '2생활관여(6동)'
+      };
+
+      const thinBorder = {
+        top: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+        left: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+        bottom: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+        right: { style: 'thin', color: { argb: 'FFCBD5E1' } }
+      };
+
+      const headerFill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E293B' } };
+      const subHeaderFill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
+      const issueFill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF1F2' } };
+      const lockFill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEF3C7' } };
+      const commonHeaderFill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
+
+      const colWidths = [12, 9, 22, 22, 16, 20, 15, 18, 15, 15, 16, 22, 11, 12, 24];
+
+      for (const b of BUILDING_CONFIG) {
+        const effRound = getEffectiveRound(b.id, targetRound);
+        const ws = wb.addWorksheet(sheetNameMap[b.id] || b.name, {
+          views: [{ state: 'frozen', ySplit: 3 }]
+        });
+        ws.columns = colWidths.map(w => ({ width: w }));
+
+        // Row 1: Title
+        ws.mergeCells('A1:O1');
+        const titleCell = ws.getCell('A1');
+        titleCell.value = `${b.name} 호실 시설 점검 현황 (${effRound}차 · ${b.complexFull})`;
+        titleCell.font = { name: '맑은 고딕', size: 14, bold: true, color: { argb: 'FFFFFFFF' } };
+        titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F172A' } };
+        titleCell.alignment = { vertical: 'middle', horizontal: 'center' };
+        ws.getRow(1).height = 28;
+
+        // Row 2 & 3: Headers (시설 점검 확인사항 1~9번 기준)
+        const r2 = ws.getRow(2);
+        const r3 = ws.getRow(3);
+        r2.values = [
+          '호실', '방번호',
+          '1. 건축', '2. 목공', '3. 전기', '4. 설비', '5. 비품',
+          '6. 인터넷(Wi-Fi)', '7. 방충망', '8. 커튼', '9. 청소상태',
+          '10. 특이사항', '사진촬영', '확인자', '비고'
+        ];
+        r3.values = [
+          '', '',
+          '페인트(누수)/블라인드/천장(택스)/바닥',
+          '서랍(사물함)/의자/옷장/신발장',
+          '형광등/전등/센서등',
+          '에어컨/화장실/샤워실',
+          '멀티탭/건조기',
+          '', '', '',
+          '호실/냉장고/전자레인지',
+          '', '', '', ''
+        ];
+
+        ['A', 'B', 'H', 'I', 'J', 'L', 'M', 'N', 'O'].forEach(col => ws.mergeCells(`${col}2:${col}3`));
+        r2.height = 22;
+        r3.height = 24;
+
+        for (let c = 1; c <= 15; c++) {
+          const c2 = r2.getCell(c);
+          const c3 = r3.getCell(c);
+          c2.font = { name: '맑은 고딕', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+          c2.fill = headerFill;
+          c2.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+          c2.border = thinBorder;
+
+          c3.font = { name: '맑은 고딕', size: 8.5, bold: false, color: { argb: 'FF334155' } };
+          c3.fill = subHeaderFill;
+          c3.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+          c3.border = thinBorder;
+        }
+
+        // 호실 행 채우기
+        const roomUnits = ALL_UNITS.filter(u => u.buildingId === b.id && u.type === 'room');
+        roomUnits.forEach(unit => {
+          const locked = isUnitLocked(unit.uid);
+          const lockReason = locked ? getUnitLockReason(unit.uid) : '';
+          const isGuestRoom = lockReason.includes('내빈실');
+          const rec = state.roundData[effRound]?.[unit.uid];
+
+          const seatKeys = isGuestRoom
+            ? ['내빈실']
+            : (b.isNew ? ['3', '2', '1'] : ['2', '1']);
+          const defaultSeatKey = seatKeys[0];
+
+          // 좌석별 1~10번 범주 텍스트 버킷
+          const bucketBySeat = {};
+          seatKeys.forEach(sk => {
+            bucketBySeat[sk] = { 1: [], 2: [], 3: [], 4: [], 5: [], 6: [], 7: [], 8: [], 9: [], 10: [], photoCount: 0 };
+          });
+
+          if (!locked && rec) {
+            const lookup = ITEM_LOOKUP_BY_TYPE.room || {};
+            (ITEM_IDS_BY_TYPE.room || []).forEach(id => {
+              const meta = lookup[id];
+              if (meta?.allowNA && rec.extras?.blindNA) return;
+              const entry = rec.checks?.[id];
+              if (entry && entry.status === 'issue') {
+                const cat = ITEM_EXCEL_META[id]?.cat || 10;
+                const txt = formatConciseIssueText(id, entry.symptom);
+                const photos = getEntryPhotos(entry);
+                const seats = getSeatNumbers(entry);
+                const targets = seats.length > 0 ? seats.filter(s => bucketBySeat[s]) : [defaultSeatKey];
+                (targets.length > 0 ? targets : [defaultSeatKey]).forEach(sk => {
+                  bucketBySeat[sk][cat].push(txt);
+                  bucketBySeat[sk].photoCount += photos.length;
+                });
+              }
+            });
+
+            const sp = rec.special;
+            if (sp && (sp.facility?.trim() || sp.symptom?.trim())) {
+              const spTxt = [sp.facility?.trim(), sp.symptom?.trim()].filter(Boolean).join(' ');
+              const spPhotos = getSpecialPhotos(sp);
+              const spSeats = getSeatNumbers(sp);
+              const targets = spSeats.length > 0 ? spSeats.filter(s => bucketBySeat[s]) : [defaultSeatKey];
+              (targets.length > 0 ? targets : [defaultSeatKey]).forEach(sk => {
+                bucketBySeat[sk][10].push(spTxt);
+                bucketBySeat[sk].photoCount += spPhotos.length;
+              });
+            }
+          }
+
+          const noteParts = [];
+          if (locked) noteParts.push(`출입불가(${lockReason})`);
+          if (unit.isLeakHistory) noteParts.push('기존누수방');
+          if (rec?.extras?.multitapCollected) noteParts.push('멀티탭 회수완료');
+          if (rec?.extras?.dryerCollected) noteParts.push('건조기 회수완료');
+          if (rec?.extras?.routerMemo?.trim()) noteParts.push(`공유기: ${rec.extras.routerMemo.trim()}`);
+          const roomNote = noteParts.join(' / ');
+
+          seatKeys.forEach((sk, sIdx) => {
+            const bk = bucketBySeat[sk];
+            const rowData = [
+              unit.code,
+              isGuestRoom ? '내빈실' : `${sk}번`,
+              bk[1].join(', '),
+              bk[2].join(', '),
+              bk[3].join(', '),
+              bk[4].join(', '),
+              bk[5].join(', '),
+              bk[6].join(', '),
+              bk[7].join(', '),
+              bk[8].join(', '),
+              bk[9].join(', '),
+              bk[10].join(', '),
+              bk.photoCount > 0 ? `O (${bk.photoCount}장)` : '',
+              sIdx === 0 ? (rec?.updatedBy || '') : '',
+              sIdx === 0 ? roomNote : ''
+            ];
+
+            const row = ws.addRow(rowData);
+            row.height = 20;
+            for (let c = 1; c <= 15; c++) {
+              const cell = row.getCell(c);
+              cell.font = { name: '맑은 고딕', size: 9.5, color: { argb: 'FF0F172A' } };
+              cell.border = thinBorder;
+              cell.alignment = { vertical: 'middle', horizontal: (c <= 2 || c === 13 || c === 14) ? 'center' : 'left', wrapText: true };
+
+              if (locked) {
+                cell.fill = lockFill;
+                cell.font = { name: '맑은 고딕', size: 9, color: { argb: 'FF92400E' } };
+              } else if (c >= 3 && c <= 12 && cell.value) {
+                cell.fill = issueFill;
+                cell.font = { name: '맑은 고딕', size: 9.5, bold: true, color: { argb: 'FFBE123C' } };
+              }
+            }
+          });
+        });
+
+        // 하단 공동시설(복도, 화장실, 거실 등) 영역
+        const divRow = ws.addRow(['공동시설 (화장실 · 거실 · 복도 등)']);
+        ws.mergeCells(`A${divRow.number}:O${divRow.number}`);
+        divRow.height = 24;
+        const divCell = divRow.getCell(1);
+        divCell.font = { name: '맑은 고딕', size: 10.5, bold: true, color: { argb: 'FF0F172A' } };
+        divCell.fill = commonHeaderFill;
+        divCell.alignment = { vertical: 'middle', horizontal: 'left' };
+        for (let c = 1; c <= 15; c++) divRow.getCell(c).border = thinBorder;
+
+        const sharedUnits = ALL_UNITS.filter(u => u.buildingId === b.id && u.type !== 'room');
+        let sharedAdded = 0;
+
+        sharedUnits.forEach(unit => {
+          const rec = state.roundData[effRound]?.[unit.uid];
+          if (!rec) return;
+          const bk = { 1: [], 2: [], 3: [], 4: [], 5: [], 6: [], 7: [], 8: [], 9: [], 10: [], photoCount: 0 };
+          const lookup = ITEM_LOOKUP_BY_TYPE[unit.type] || {};
+          (ITEM_IDS_BY_TYPE[unit.type] || []).forEach(id => {
+            const meta = lookup[id];
+            if (meta?.allowNA && rec.extras?.blindNA) return;
+            const entry = rec.checks?.[id];
+            if (entry && entry.status === 'issue') {
+              const cat = ITEM_EXCEL_META[id]?.cat || 10;
+              bk[cat].push(formatConciseIssueText(id, entry.symptom));
+              bk.photoCount += getEntryPhotos(entry).length;
+            }
+          });
+          const sp = rec.special;
+          if (sp && (sp.facility?.trim() || sp.symptom?.trim())) {
+            bk[10].push([sp.facility?.trim(), sp.symptom?.trim()].filter(Boolean).join(' '));
+            bk.photoCount += getSpecialPhotos(sp).length;
+          }
+
+          const hasAnyIssue = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].some(k => bk[k].length > 0);
+          if (!hasAnyIssue) return;
+
+          sharedAdded++;
+          const row = ws.addRow([
+            formatLocationForReport(unit, []),
+            unit.type === 'restroom' ? '화장실' : '거실',
+            bk[1].join(', '),
+            bk[2].join(', '),
+            bk[3].join(', '),
+            bk[4].join(', '),
+            bk[5].join(', '),
+            bk[6].join(', '),
+            bk[7].join(', '),
+            bk[8].join(', '),
+            bk[9].join(', '),
+            bk[10].join(', '),
+            bk.photoCount > 0 ? `O (${bk.photoCount}장)` : '',
+            rec.updatedBy || '',
+            ''
+          ]);
+          row.height = 22;
+          for (let c = 1; c <= 15; c++) {
+            const cell = row.getCell(c);
+            cell.font = { name: '맑은 고딕', size: 9.5, color: { argb: 'FF0F172A' } };
+            cell.border = thinBorder;
+            cell.alignment = { vertical: 'middle', horizontal: (c <= 2 || c === 13 || c === 14) ? 'center' : 'left', wrapText: true };
+            if (c >= 3 && c <= 12 && cell.value) {
+              cell.fill = issueFill;
+              cell.font = { name: '맑은 고딕', size: 9.5, bold: true, color: { argb: 'FFBE123C' } };
+            }
+          }
+        });
+
+        if (sharedAdded === 0) {
+          const emptyRow = ws.addRow(['공용 공간 이상 없음', '', '', '', '', '', '', '', '', '', '', '', '', '', '']);
+          ws.mergeCells(`A${emptyRow.number}:O${emptyRow.number}`);
+          emptyRow.height = 20;
+          emptyRow.getCell(1).font = { name: '맑은 고딕', size: 9, color: { argb: 'FF64748B' } };
+          emptyRow.getCell(1).alignment = { vertical: 'middle', horizontal: 'center' };
+          for (let c = 1; c <= 15; c++) emptyRow.getCell(c).border = thinBorder;
+        }
+      }
+
+      const buffer = await wb.xlsx.writeBuffer();
+      const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      const dateStr = new Date().toISOString().slice(0, 10);
+      a.download = `성빈학사_호실시설점검_${targetRound}차_${dateStr}.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(`시설팀 제출용 엑셀(.xlsx) 다운로드 완료! (${targetRound}차 기준)`);
     }
 
     function exportCSV() {
@@ -3532,9 +4013,132 @@
     }
 
     // =========================================================================
-    // 11. 사진 포함 이상 보고서 인쇄 / PDF 생성
+    // 11. 한글 호실점검시설양식 (3×6 사진대지 · 자동 압축 · PDF / HWP용 .doc)
     // =========================================================================
-    function openPrintReport(useCurrentFilters = false) {
+    let lastPreparedPhotoPages = [];
+    let lastReportScopeLabel = '';
+
+    function compressImageForReport(url, maxDim = 640, quality = 0.62) {
+      return new Promise((resolve) => {
+        const calcDocDims = (w, h) => {
+          const maxDocW = 200; // px (~150pt)
+          const maxDocH = 236; // px (~177pt)
+          if (!w || !h) return { docW: 180, docH: 180 };
+          const scale = Math.min(maxDocW / w, maxDocH / h);
+          return {
+            docW: Math.max(40, Math.round(w * scale)),
+            docH: Math.max(40, Math.round(h * scale))
+          };
+        };
+
+        if (!url) {
+          resolve({ src: '', docW: 180, docH: 180 });
+          return;
+        }
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => {
+          try {
+            let w = img.width;
+            let h = img.height;
+            if (w > maxDim || h > maxDim) {
+              if (w > h) {
+                h = Math.round((h * maxDim) / w);
+                w = maxDim;
+              } else {
+                w = Math.round((w * maxDim) / h);
+                h = maxDim;
+              }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, w, h);
+            ctx.drawImage(img, 0, 0, w, h);
+            const { docW, docH } = calcDocDims(w, h);
+            resolve({ src: canvas.toDataURL('image/jpeg', quality), docW, docH });
+          } catch (e) {
+            const { docW, docH } = calcDocDims(img.width, img.height);
+            resolve({ src: url, docW, docH });
+          }
+        };
+        img.onerror = () => resolve({ src: url, docW: 180, docH: 180 });
+        img.src = url;
+      });
+    }
+
+    function buildPhotoPagesHtml(pages, forWordDoc = false) {
+      if (!pages || pages.length === 0) {
+        return `<div style="padding:48px;text-align:center;font-weight:700;color:#64748b;background:#ffffff;border-radius:12px;border:1px dashed #cbd5e1;">사진이 첨부된 이상 및 특이사항이 없습니다.</div>`;
+      }
+
+      return pages.map((page, pIdx) => {
+        const rowsHtml = [0, 1, 2].map(rowIdx => {
+          const slice = [0, 1, 2].map(colIdx => page.items[rowIdx * 3 + colIdx] || null);
+          if (forWordDoc) {
+            const imgCells = slice.map(item => {
+              if (!item) {
+                return `<td width="175" height="190" style="width:175pt;height:190pt;border:1px solid #1e293b;text-align:center;vertical-align:middle;padding:3pt;background:#ffffff;">&nbsp;</td>`;
+              }
+              const dw = item.docW || 180;
+              const dh = item.docH || 180;
+              const dwPt = Math.round(dw * 0.75);
+              const dhPt = Math.round(dh * 0.75);
+              return `
+                <td width="175" height="190" style="width:175pt;height:190pt;border:1px solid #1e293b;text-align:center;vertical-align:middle;padding:3pt;background:#ffffff;">
+                  <img src="${item.photoSrc}" width="${dw}" height="${dh}" style="width:${dwPt}pt;height:${dhPt}pt;" />
+                </td>
+              `;
+            }).join('');
+            const descCells = slice.map(item => `
+              <td width="175" height="32" style="width:175pt;height:32pt;border:1px solid #1e293b;text-align:center;vertical-align:middle;padding:2pt 4pt;font-size:9pt;font-weight:bold;background:#f8fafc;color:#0f172a;">
+                ${item ? escapeHtml(item.caption) : '&nbsp;'}
+              </td>
+            `).join('');
+            return `<tr>${imgCells}</tr><tr>${descCells}</tr>`;
+          } else {
+            const imgCells = slice.map(item => `
+              <td class="hwp-photo-cell">
+                ${item ? `<img src="${item.photoSrc}" alt="${escapeHtml(item.caption)}" />` : ''}
+              </td>
+            `).join('');
+            const descCells = slice.map(item => `
+              <td class="hwp-desc-cell">
+                ${item ? escapeHtml(item.caption) : ''}
+              </td>
+            `).join('');
+            return `<tr>${imgCells}</tr><tr>${descCells}</tr>`;
+          }
+        }).join('');
+
+        if (forWordDoc) {
+          const breakTag = pIdx < pages.length - 1
+            ? `<br clear="all" style="page-break-before:always;mso-break-type:section-break;" />`
+            : '';
+          return `
+            <div>
+              <p style="text-align:center;font-size:13pt;font-weight:bold;margin:0 0 6pt 0;font-family:'맑은 고딕',sans-serif;">${escapeHtml(page.title)}</p>
+              <table width="525" style="width:525pt;border-collapse:collapse;table-layout:fixed;font-family:'맑은 고딕',sans-serif;">
+                <tbody>${rowsHtml}</tbody>
+              </table>
+            </div>${breakTag}
+          `;
+        }
+
+        return `
+          <section class="hwp-page-sheet">
+            <div class="hwp-page-title">${escapeHtml(page.title)}</div>
+            <table class="hwp-photo-table">
+              <tbody>${rowsHtml}</tbody>
+            </table>
+          </section>
+        `;
+      }).join('');
+    }
+
+    async function openPrintReport(useCurrentFilters = false) {
       const allDefects = collectAllDefects();
       const defects = useCurrentFilters
         ? allDefects.filter(d => {
@@ -3545,88 +4149,122 @@
           })
         : allDefects;
 
-      const typeKor = { room: '호실', restroom: '화장실', living: '거실' };
-      const nowStr = new Date().toLocaleString('ko-KR', {
-        year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit'
+      const overlay = document.getElementById('printReportOverlay');
+      const contentEl = document.getElementById('printReportContent');
+      const statusEl = document.getElementById('printReportStatusText');
+      const docBtn = document.getElementById('downloadHwpDocBtn');
+
+      overlay.classList.remove('hidden');
+      if (docBtn) docBtn.disabled = true;
+
+      // 사진이 첨부된 항목들을 동별로 펼치기 (사진 1장 = 표 1칸)
+      const rawEntries = [];
+      defects.forEach(d => {
+        const urls = Array.isArray(d.photoUrls) ? d.photoUrls.filter(Boolean) : [];
+        if (urls.length === 0) return;
+        const caption = formatPhotoCaption(d);
+        urls.forEach(u => {
+          rawEntries.push({
+            buildingId: d.buildingId,
+            caption,
+            rawUrl: u
+          });
+        });
       });
 
-      const scopeParts = [];
-      if (useCurrentFilters) {
-        scopeParts.push(state.issueFilterRound === 'all' ? '전체 차수' : `${state.issueFilterRound}차`);
-        scopeParts.push(state.issueFilterBuilding === 'all' ? '1~6동 전체' : state.issueFilterBuilding);
-        scopeParts.push(state.issueFilterType === 'all' ? '전체 공간' : (typeKor[state.issueFilterType] || state.issueFilterType));
-      } else {
-        scopeParts.push('전체 차수 · 1~6동 전체');
+      if (rawEntries.length === 0) {
+        lastPreparedPhotoPages = [];
+        if (statusEl) statusEl.textContent = '첨부된 사진이 있는 이상 내역이 없습니다.';
+        contentEl.innerHTML = buildPhotoPagesHtml([], false);
+        if (docBtn) docBtn.disabled = false;
+        return;
       }
 
-      const bldSummary = BUILDING_CONFIG.map(b => {
-        const cnt = defects.filter(d => d.buildingId === b.id).length;
-        return `<td class="border border-slate-300 px-2 py-1.5 text-center font-bold ${cnt > 0 ? 'text-rose-700 bg-rose-50/50' : 'text-slate-500'}">${cnt}건</td>`;
-      }).join('');
+      if (statusEl) statusEl.textContent = `사진 ${rawEntries.length}장 경량 압축 및 3×6 표 구성 중...`;
+      contentEl.innerHTML = `<div class="bg-white rounded-2xl p-10 text-center text-sm font-extrabold text-indigo-700">⏳ 사진 ${rawEntries.length}장을 자동 압축해 한글 3×6 사진대지로 만드는 중입니다...</div>`;
 
-      const cardsHtml = defects.length === 0
-        ? `<div class="py-12 text-center text-sm font-bold text-slate-400 border border-dashed border-slate-300 rounded-xl">선택된 조건의 이상 및 특이사항이 없습니다.</div>`
-        : defects.map((d, idx) => `
-            <div class="print-avoid-break border border-slate-300 rounded-xl p-3.5 space-y-2 bg-white">
-              <div class="flex items-center justify-between gap-2 border-b border-slate-100 pb-1.5">
-                <div class="flex items-center gap-1.5 flex-wrap">
-                  <span class="px-1.5 py-0.5 rounded bg-slate-900 text-white text-[11px] font-extrabold">${idx + 1}</span>
-                  <span class="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-800 text-[11px] font-extrabold">${d.round}차</span>
-                  <span class="text-sm font-extrabold text-slate-900">${escapeHtml(d.fullTitle)}</span>
-                  ${d.seatLabel ? `<span class="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-800 text-[11px] font-extrabold">🪑 ${escapeHtml(d.seatLabel)}</span>` : ''}
-                  <span class="text-xs font-bold text-slate-500">(${typeKor[d.unitType] || d.unitType})</span>
-                </div>
-                <span class="text-[11px] font-bold text-slate-500">${d.updatedBy ? `점검자: ${escapeHtml(d.updatedBy)}` : ''}</span>
-              </div>
-              <div class="text-xs space-y-1">
-                <div><span class="font-extrabold text-slate-700">• 점검항목:</span> ${escapeHtml(d.facility)}</div>
-                <div><span class="font-extrabold text-rose-700">• 이상증상:</span> <span class="font-bold text-rose-800">${escapeHtml(d.symptom || '(상세 미기입)')}</span></div>
-                <div><span class="font-extrabold text-slate-700">• 조치사항:</span> ${escapeHtml(d.action || '수리/교체 요청')}</div>
-              </div>
-              ${(d.photoUrls && d.photoUrls.length > 0) ? `
-                <div class="grid grid-cols-3 gap-2 pt-1.5">
-                  ${d.photoUrls.map((url, pIdx) => `
-                    <div class="border border-slate-200 rounded-lg overflow-hidden bg-slate-50 aspect-[4/3]">
-                      <img src="${url}" alt="${escapeHtml(d.fullTitle)} 사진 ${pIdx + 1}" class="w-full h-full object-cover" />
-                    </div>
-                  `).join('')}
-                </div>
-              ` : ''}
-            </div>
-          `).join('');
+      // 사진 경량 압축 (최대 640px, JPEG 62% + 워드/한글용 비율 맞춤 크기 계산)
+      const compressedEntries = [];
+      for (let i = 0; i < rawEntries.length; i++) {
+        const item = rawEntries[i];
+        if (statusEl && i % 3 === 0) {
+          statusEl.textContent = `사진 경량 압축 중... (${i + 1}/${rawEntries.length})`;
+        }
+        const compressed = await compressImageForReport(item.rawUrl, 640, 0.62);
+        compressedEntries.push({
+          buildingId: item.buildingId,
+          caption: item.caption,
+          photoSrc: compressed.src,
+          docW: compressed.docW,
+          docH: compressed.docH
+        });
+      }
 
-      document.getElementById('printReportContent').innerHTML = `
-        <div class="space-y-4">
-          <div class="border-b-2 border-slate-900 pb-3 flex items-end justify-between gap-2 flex-wrap">
-            <div>
-              <div class="text-[11px] font-extrabold text-indigo-700 tracking-wide">한신대학교 성빈학사 시설 점검 시스템</div>
-              <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-0.5">시설 점검 이상 내역 보고서</h1>
-            </div>
-            <div class="text-right text-[11px] text-slate-600 font-semibold space-y-0.5">
-              <div>출력일시: ${nowStr}</div>
-              <div>범위: ${scopeParts.join(' / ')}</div>
-              <div>작성자: ${escapeHtml(inspectorName || '미지정')} · 총 <strong class="text-rose-700">${defects.length}건</strong></div>
-            </div>
-          </div>
+      // 동별 페이지 분할 (페이지당 9장 = 가로 3 × 세로 6 표 1개, 제목: 1동 - 1, 1동 - 2 ...)
+      const pages = [];
+      BUILDING_CONFIG.forEach(b => {
+        const bItems = compressedEntries.filter(e => e.buildingId === b.id);
+        if (bItems.length === 0) return;
+        for (let i = 0; i < bItems.length; i += 9) {
+          const pageNum = Math.floor(i / 9) + 1;
+          pages.push({
+            buildingId: b.id,
+            pageNum,
+            title: `${b.name} - ${pageNum}`,
+            items: bItems.slice(i, i + 9)
+          });
+        }
+      });
 
-          <table class="w-full text-xs border-collapse">
-            <thead>
-              <tr class="bg-slate-100">
-                ${BUILDING_CONFIG.map(b => `<th class="border border-slate-300 px-2 py-1.5 text-center font-extrabold text-slate-800">${b.name}</th>`).join('')}
-              </tr>
-            </thead>
-            <tbody>
-              <tr>${bldSummary}</tr>
-            </tbody>
-          </table>
+      lastPreparedPhotoPages = pages;
+      lastReportScopeLabel = useCurrentFilters
+        ? `${state.issueFilterRound === 'all' ? '전체차수' : state.issueFilterRound + '차'}_${state.issueFilterBuilding === 'all' ? '1~6동' : state.issueFilterBuilding}`
+        : '전체';
 
-          <div class="space-y-3">
-            ${cardsHtml}
-          </div>
-        </div>
-      `;
+      if (statusEl) {
+        statusEl.textContent = `총 ${pages.length}페이지 · 사진 ${compressedEntries.length}장 경량 압축 완료 (한글/PDF 바로 저장 가능)`;
+      }
+      contentEl.innerHTML = buildPhotoPagesHtml(pages, false);
+      if (docBtn) docBtn.disabled = false;
+    }
 
-      document.getElementById('printReportOverlay').classList.remove('hidden');
+    function downloadHwpDocReport() {
+      if (!lastPreparedPhotoPages || lastPreparedPhotoPages.length === 0) {
+        showToast('저장할 사진대지 페이지가 없습니다.', 'error');
+        return;
+      }
+
+      const bodyHtml = buildPhotoPagesHtml(lastPreparedPhotoPages, true);
+      const docHtml = `<!DOCTYPE html>
+<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40" lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <title>성빈학사 호실시설점검 사진대지</title>
+  <style>
+    @page Section1 { size: 595.3pt 841.9pt; margin: 10mm 10mm 10mm 10mm; }
+    div.Section1 { page: Section1; }
+    @page { size: A4 portrait; margin: 10mm; }
+    body { font-family: '맑은 고딕', 'Malgun Gothic', sans-serif; margin: 0; padding: 0; }
+  </style>
+</head>
+<body>
+<div class="Section1">
+${bodyHtml}
+</div>
+</body>
+</html>`;
+
+      const blob = new Blob(['\uFEFF' + docHtml], { type: 'application/msword;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      const dateStr = new Date().toISOString().slice(0, 10);
+      a.download = `성빈학사_호실시설점검_사진대지_${lastReportScopeLabel}_${dateStr}.doc`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('한글(HWP)·워드 호환 파일(.doc) 다운로드 완료!');
     }
 
     function closePrintReport() {
