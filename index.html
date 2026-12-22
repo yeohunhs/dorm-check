@@ -4484,8 +4484,7 @@
 
         const docRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-  ${relItems.join('
-  ')}
+  ${relItems.join('\n  ')}
 </Relationships>`;
 
         const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -4495,8 +4494,7 @@
             xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
             xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">
   <w:body>
-    ${bodyParts.join('
-    ')}
+    ${bodyParts.join('\n    ')}
     <w:sectPr>
       <w:pgSz w:w="11906" w:h="16838"/>
       <w:pgMar w:top="567" w:right="567" w:bottom="567" w:left="567" w:header="0" w:footer="0" w:gutter="0"/>
