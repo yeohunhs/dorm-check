@@ -1136,6 +1136,7 @@
       typeFilter: 'all',
       statusFilter: 'all',
       searchQuery: '',
+      detailSearchQuery: '',
       issueFilterRound: 'all',
       issueFilterBuilding: 'all',
       issueFilterType: 'all',
@@ -2343,7 +2344,34 @@
           ` : ''}
         </section>
 
-        <div class="space-y-3">
+        <div class="sticky top-[52px] z-30 bg-white/95 backdrop-blur rounded-2xl border border-indigo-200 p-2.5 shadow-sm space-y-2">
+          <div class="relative">
+            <input id="detailSearchInput" type="text" value="${escapeHtml(state.detailSearchQuery || '')}" oninput="setDetailSearchQuery(this.value)" placeholder="${
+              unit.type === 'restroom'
+                ? '🔍 점검 항목 검색 (예: 변기, 세면대, 샤워기, 환풍기, 비누, 특이사항)'
+                : unit.type === 'living'
+                  ? '🔍 점검 항목 검색 (예: 냉장고, 전자레인지, 센서등, 블라인드, 특이사항)'
+                  : '🔍 점검 항목 검색 (예: 의자, 와이파이, 커튼, 택스, 에어컨, 특이사항)'
+            }" class="w-full h-9 pl-3 pr-8 rounded-xl border border-indigo-200 bg-slate-50/70 focus:bg-white text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <button id="detailSearchClearBtn" type="button" onclick="clearDetailSearchQuery()" class="${state.detailSearchQuery ? '' : 'hidden '}absolute right-2 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-600 text-[11px] font-extrabold flex items-center justify-center">✕</button>
+          </div>
+          <div class="flex items-center gap-1 overflow-x-auto no-scrollbar">
+            <button type="button" onclick="clearDetailSearchQuery()" class="h-6 px-2.5 rounded-lg bg-slate-900 text-white text-[11px] font-extrabold whitespace-nowrap shrink-0 active:scale-95 transition">전체</button>
+            ${sections.map(s => {
+              const shortChip = s.title.replace(/^\d+\.\s*/, '').split('(')[0].trim();
+              return `<button type="button" onclick="setDetailSearchFromChip('${escapeHtml(shortChip)}')" class="h-6 px-2 rounded-lg bg-slate-100 hover:bg-indigo-100 text-slate-700 hover:text-indigo-800 text-[11px] font-bold whitespace-nowrap shrink-0 active:scale-95 transition">${escapeHtml(shortChip)}</button>`;
+            }).join('')}
+            <button type="button" onclick="setDetailSearchFromChip('특이사항')" class="h-6 px-2 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 text-[11px] font-extrabold whitespace-nowrap shrink-0 active:scale-95 transition">특이사항</button>
+          </div>
+          <div id="detailSearchStatus" class="hidden text-[11px] font-extrabold text-indigo-700 px-0.5"></div>
+        </div>
+
+        <div id="detailSearchEmpty" class="hidden bg-white rounded-2xl border border-slate-200 py-8 px-4 text-center space-y-2 shadow-sm">
+          <div class="text-xs font-bold text-slate-500">일치하는 점검 항목이 없습니다.</div>
+          <button type="button" onclick="clearDetailSearchQuery()" class="h-8 px-3 rounded-xl bg-indigo-600 text-white text-xs font-extrabold">전체 항목 보기</button>
+        </div>
+
+        <div id="detailChecklistContainer" class="space-y-3">
       `;
 
       sections.forEach(sec => {
@@ -2355,8 +2383,9 @@
           });
         });
 
+        const secSearchBase = buildDetailSearchText(sec.title);
         html += `
-          <section class="bg-white rounded-2xl border ${secIssueCount > 0 ? 'border-rose-300' : 'border-slate-200'} shadow-sm overflow-hidden">
+          <section data-detail-sec="${sec.secId}" data-search="${escapeHtml(secSearchBase)}" class="bg-white rounded-2xl border ${secIssueCount > 0 ? 'border-rose-300' : 'border-slate-200'} shadow-sm overflow-hidden">
             <div class="px-3.5 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
               <div class="flex items-center gap-1.5 min-w-0">
                 <h3 class="text-sm font-extrabold text-slate-900 truncate">${sec.title}</h3>
@@ -2373,8 +2402,9 @@
         sec.groups.forEach(grp => {
           const isBlindNA = !!(grp.allowNA && rec.extras?.blindNA);
 
+          const grpSearchBase = buildDetailSearchText(`${sec.title} ${grp.subTitle} ${grp.extraInput?.label || ''} ${grp.extraCheck?.label || ''}`);
           html += `
-            <div class="space-y-2">
+            <div data-detail-grp="1" data-search="${escapeHtml(grpSearchBase)}" class="space-y-2">
               <div class="flex items-center justify-between gap-2 flex-wrap">
                 <h4 class="text-xs font-extrabold text-slate-700">${grp.subTitle}</h4>
                 ${grp.allowNA ? `
@@ -2414,8 +2444,9 @@
             const isIssue = !isBlindNA && entry.status === 'issue';
             const photos = getEntryPhotos(entry);
 
+            const itemSearchText = buildDetailSearchText(`${sec.title} ${grp.subTitle} ${it.label} ${entry.symptom || ''} ${grp.extraInput?.label || ''} ${grp.extraCheck?.label || ''}`);
             html += `
-              <div class="rounded-xl border ${isIssue ? 'border-rose-300 bg-rose-50/60' : 'border-slate-200 bg-white'} p-3 space-y-2.5 transition">
+              <div data-detail-item="${it.id}" data-search="${escapeHtml(itemSearchText)}" class="rounded-xl border ${isIssue ? 'border-rose-300 bg-rose-50/60' : 'border-slate-200 bg-white'} p-3 space-y-2.5 transition">
                 <div class="text-xs sm:text-sm font-bold text-slate-900 leading-snug">
                   ${it.label}
                   ${it.highlightNew && unit.isNew ? `<span class="ml-1 px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-800 text-[10px] font-extrabold whitespace-nowrap">신관필수</span>` : ''}
@@ -2516,8 +2547,9 @@
       const sp = rec.special || { facility: '', symptom: '', action: '수리/교체 요청', photos: [], photoChecked: false };
       const spPhotos = getSpecialPhotos(sp);
 
+      const specialSearchText = buildDetailSearchText(`특이사항 추가 확인 사항 기타 도어락 창틀 배수구 ${sp.facility || ''} ${sp.symptom || ''} ${sp.action || ''}`);
       html += `
-        <section class="bg-white rounded-2xl border border-amber-300 shadow-sm overflow-hidden">
+        <section data-detail-special="1" data-search="${escapeHtml(specialSearchText)}" class="bg-white rounded-2xl border border-amber-300 shadow-sm overflow-hidden">
           <div class="px-3.5 py-2.5 bg-amber-50 border-b border-amber-200">
             <h3 class="text-sm font-extrabold text-amber-950">특이사항 및 추가 확인 사항</h3>
           </div>
@@ -2596,7 +2628,100 @@
         </section>
       `;
 
+      html += `</div>`;
       container.innerHTML = html;
+      applyDetailSearchFilter();
+    }
+
+    function buildDetailSearchText(raw) {
+      let s = String(raw || '').toLowerCase();
+      if (s.includes('택스')) s += ' 텍스 천장타일';
+      if (s.includes('wi-fi') || s.includes('인터넷') || s.includes('공유기')) s += ' 와이파이 wifi 공유기 인터넷';
+      if (s.includes('형광등') || s.includes('전등') || s.includes('조명')) s += ' 형광등 전등 조명 불 센서등';
+      if (s.includes('멀티탭')) s += ' 멀티탭 콘센트';
+      if (s.includes('변기')) s += ' 변기 양변기 화장실';
+      if (s.includes('서랍') || s.includes('사물함')) s += ' 서랍 사물함 책상 가구';
+      if (s.includes('옷장')) s += ' 옷장 바구니 문 경첩 가구';
+      if (s.includes('에어컨') || s.includes('냉방')) s += ' 에어컨 냉방 리모컨';
+      if (s.includes('방충망') || s.includes('창문')) s += ' 방충망 창문 창틀';
+      return s;
+    }
+
+    function setDetailSearchQuery(q) {
+      state.detailSearchQuery = q;
+      const clearBtn = document.getElementById('detailSearchClearBtn');
+      if (clearBtn) clearBtn.classList.toggle('hidden', !q);
+      applyDetailSearchFilter();
+    }
+
+    function setDetailSearchFromChip(keyword) {
+      const inp = document.getElementById('detailSearchInput');
+      const nextVal = (state.detailSearchQuery || '').trim() === keyword ? '' : keyword;
+      if (inp) inp.value = nextVal;
+      setDetailSearchQuery(nextVal);
+    }
+
+    function clearDetailSearchQuery() {
+      const inp = document.getElementById('detailSearchInput');
+      if (inp) inp.value = '';
+      setDetailSearchQuery('');
+    }
+
+    function applyDetailSearchFilter() {
+      const wrap = document.getElementById('detailChecklistContainer');
+      if (!wrap) return;
+      const q = (state.detailSearchQuery || '').trim().toLowerCase();
+      const tokens = q ? q.split(/\s+/).filter(Boolean) : [];
+      const statusEl = document.getElementById('detailSearchStatus');
+      const emptyEl = document.getElementById('detailSearchEmpty');
+      const clearBtn = document.getElementById('detailSearchClearBtn');
+      if (clearBtn) clearBtn.classList.toggle('hidden', !q);
+
+      const matchesTokens = (text) => {
+        if (tokens.length === 0) return true;
+        const t = String(text || '').toLowerCase();
+        return tokens.every(tok => t.includes(tok));
+      };
+
+      let matchedCount = 0;
+
+      wrap.querySelectorAll('[data-detail-sec]').forEach(secEl => {
+        let secHasMatch = false;
+        secEl.querySelectorAll('[data-detail-grp]').forEach(grpEl => {
+          let grpHasMatch = false;
+          grpEl.querySelectorAll('[data-detail-item]').forEach(itemEl => {
+            const ok = matchesTokens(itemEl.getAttribute('data-search'));
+            itemEl.classList.toggle('hidden', !ok);
+            if (ok) {
+              grpHasMatch = true;
+              matchedCount++;
+            }
+          });
+          grpEl.classList.toggle('hidden', !grpHasMatch);
+          if (grpHasMatch) secHasMatch = true;
+        });
+        secEl.classList.toggle('hidden', !secHasMatch);
+      });
+
+      const spEl = wrap.querySelector('[data-detail-special]');
+      if (spEl) {
+        const spOk = matchesTokens(spEl.getAttribute('data-search'));
+        spEl.classList.toggle('hidden', !spOk);
+        if (spOk && tokens.length > 0) matchedCount++;
+      }
+
+      if (statusEl) {
+        if (tokens.length > 0) {
+          statusEl.textContent = `검색 결과: ${matchedCount}개 항목 표시 중`;
+          statusEl.classList.remove('hidden');
+        } else {
+          statusEl.textContent = '';
+          statusEl.classList.add('hidden');
+        }
+      }
+      if (emptyEl) {
+        emptyEl.classList.toggle('hidden', !(tokens.length > 0 && matchedCount === 0));
+      }
     }
 
     // -------------------------------------------------------------------------
@@ -3007,6 +3132,7 @@
       const effRound = getEffectiveRound(unit.buildingId, state.currentRound);
       state.currentRound = effRound;
       state.selectedUid = uid;
+      state.detailSearchQuery = '';
       ensureUnitRecord(effRound, uid);
       saveStateLocalOnly();
       renderAll();
@@ -3019,6 +3145,7 @@
         state.activeTab = unit.buildingId;
       }
       state.selectedUid = null;
+      state.detailSearchQuery = '';
       saveStateLocalOnly();
       renderAll();
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -3031,6 +3158,7 @@
       }
       state.currentRound = round;
       state.selectedUid = uid;
+      state.detailSearchQuery = '';
       ensureUnitRecord(round, uid);
       saveStateLocalOnly();
       renderAll();
@@ -3061,6 +3189,7 @@
       const prev = findAdjacentNavigableUnit(uid, -1);
       if (prev) {
         state.selectedUid = prev.uid;
+        state.detailSearchQuery = '';
         ensureUnitRecord(state.currentRound, prev.uid);
         saveStateLocalOnly();
         renderAll();
@@ -3083,6 +3212,7 @@
       const next = findAdjacentNavigableUnit(uid, 1);
       if (next) {
         state.selectedUid = next.uid;
+        state.detailSearchQuery = '';
         ensureUnitRecord(r, next.uid);
         saveStateLocalOnly();
         renderAll();
