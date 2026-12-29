@@ -4284,17 +4284,30 @@
 
     function buildPhotoPagesHtml(pages) {
       if (!pages || pages.length === 0) {
-        return `<div style="padding:48px;text-align:center;font-weight:700;color:#64748b;background:#ffffff;border-radius:12px;border:1px dashed #cbd5e1;">사진이 첨부된 이상 및 특이사항이 없습니다.</div>`;
+        return `<div style="padding:48px;text-align:center;font-weight:700;color:#64748b;background:#ffffff;border-radius:12px;border:1px dashed #cbd5e1;">출력할 이상 및 특이사항이 없습니다.</div>`;
       }
 
       return pages.map((page) => {
         const rowsHtml = [0, 1, 2].map(rowIdx => {
           const slice = [0, 1, 2].map(colIdx => page.items[rowIdx * 3 + colIdx] || null);
-          const imgCells = slice.map(item => `
-            <td class="hwp-photo-cell">
-              ${item ? `<img src="${item.photoSrc}" alt="${escapeHtml(item.caption)}" />` : ''}
-            </td>
-          `).join('');
+          const imgCells = slice.map(item => {
+            if (!item) return `<td class="hwp-photo-cell"></td>`;
+            if (item.noPhoto || !item.photoSrc) {
+              return `
+                <td class="hwp-photo-cell" style="background:#f8fafc;">
+                  <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:8px;color:#475569;">
+                    <span style="font-size:13px;font-weight:800;color:#64748b;">사진 없음</span>
+                    <span style="font-size:11px;font-weight:700;color:#334155;line-height:1.35;word-break:keep-all;">${escapeHtml(item.reasonText || item.caption)}</span>
+                  </div>
+                </td>
+              `;
+            }
+            return `
+              <td class="hwp-photo-cell">
+                <img src="${item.photoSrc}" alt="${escapeHtml(item.caption)}" />
+              </td>
+            `;
+          }).join('');
           const descCells = slice.map(item => `
             <td class="hwp-desc-cell">
               ${item ? escapeHtml(item.caption) : ''}
@@ -4463,44 +4476,83 @@
       overlay.classList.remove('hidden');
       if (docBtn) docBtn.disabled = true;
 
-      // 사진이 첨부된 항목들을 동별로 펼치기 (사진 1장 = 표 1칸)
+      // 이상 항목들을 동별로 펼치기 (사진 1장 = 표 1칸, 사진 없는 항목도 '사진 없음' 1칸으로 포함)
       const rawEntries = [];
+      let photoOnlyCount = 0;
+      let noPhotoCount = 0;
       defects.forEach(d => {
         const urls = Array.isArray(d.photoUrls) ? d.photoUrls.filter(Boolean) : [];
-        if (urls.length === 0) return;
         const caption = formatPhotoCaption(d);
-        urls.forEach(u => {
+        const reasonParts = [];
+        if (d.conciseText) reasonParts.push(d.conciseText);
+        if (d.symptom && !String(d.conciseText || '').includes(d.symptom)) reasonParts.push(d.symptom);
+        const reasonText = reasonParts.join(' · ') || d.facility || '이상 발견';
+
+        if (urls.length === 0) {
+          noPhotoCount++;
           rawEntries.push({
             buildingId: d.buildingId,
             caption,
-            rawUrl: u
+            reasonText,
+            rawUrl: '',
+            noPhoto: true
+          });
+          return;
+        }
+        urls.forEach(u => {
+          photoOnlyCount++;
+          rawEntries.push({
+            buildingId: d.buildingId,
+            caption,
+            reasonText,
+            rawUrl: u,
+            noPhoto: false
           });
         });
       });
 
       if (rawEntries.length === 0) {
         lastPreparedPhotoPages = [];
-        if (statusEl) statusEl.textContent = '첨부된 사진이 있는 이상 내역이 없습니다.';
+        if (statusEl) statusEl.textContent = '출력할 이상 내역이 없습니다.';
         contentEl.innerHTML = buildPhotoPagesHtml([]);
         if (docBtn) docBtn.disabled = false;
         return;
       }
 
-      if (statusEl) statusEl.textContent = `사진 ${rawEntries.length}장 경량 압축 및 3×6 표 구성 중...`;
-      contentEl.innerHTML = `<div class="bg-white rounded-2xl p-10 text-center text-sm font-extrabold text-indigo-700">⏳ 사진 ${rawEntries.length}장을 자동 압축해 3×6 사진대지로 만드는 중입니다...</div>`;
+      const loadSummary = noPhotoCount > 0
+        ? `사진 ${photoOnlyCount}장 + 사진없음 ${noPhotoCount}건`
+        : `사진 ${photoOnlyCount}장`;
+      if (statusEl) statusEl.textContent = `${loadSummary} 구성 및 경량 압축 중...`;
+      contentEl.innerHTML = `<div class="bg-white rounded-2xl p-10 text-center text-sm font-extrabold text-indigo-700">⏳ ${loadSummary}을 3×6 사진대지로 만드는 중입니다...</div>`;
 
-      // 사진 경량 압축 (최대 640px, JPEG 62%)
+      // 사진 경량 압축 (최대 640px, JPEG 62%) · 사진 없는 항목은 즉시 통과
       const compressedEntries = [];
+      let compressedPhotoIdx = 0;
       for (let i = 0; i < rawEntries.length; i++) {
         const item = rawEntries[i];
-        if (statusEl && i % 3 === 0) {
-          statusEl.textContent = `사진 경량 압축 중... (${i + 1}/${rawEntries.length})`;
+        if (item.noPhoto || !item.rawUrl) {
+          compressedEntries.push({
+            buildingId: item.buildingId,
+            caption: item.caption,
+            reasonText: item.reasonText,
+            photoSrc: '',
+            noPhoto: true,
+            imgW: 640,
+            imgH: 480
+          });
+          continue;
+        }
+        compressedPhotoIdx++;
+        if (statusEl && (compressedPhotoIdx === 1 || compressedPhotoIdx % 3 === 0)) {
+          statusEl.textContent = `사진 경량 압축 중... (${compressedPhotoIdx}/${photoOnlyCount})`;
         }
         const compressed = await compressImageForReport(item.rawUrl, 640, 0.62);
         compressedEntries.push({
           buildingId: item.buildingId,
           caption: item.caption,
+          reasonText: item.reasonText,
           photoSrc: compressed.src,
+          noPhoto: false,
           imgW: compressed.imgW,
           imgH: compressed.imgH
         });
@@ -4530,7 +4582,10 @@
             : '전체');
 
       if (statusEl) {
-        statusEl.textContent = `총 ${pages.length}페이지 · 사진 ${compressedEntries.length}장 경량 압축 완료 (워드 .docx / PDF 바로 저장 가능)`;
+        const doneSummary = noPhotoCount > 0
+          ? `사진 ${photoOnlyCount}장 + 사진없음 ${noPhotoCount}건`
+          : `사진 ${photoOnlyCount}장`;
+        statusEl.textContent = `총 ${pages.length}페이지 · ${doneSummary} 완료 (워드 .docx / PDF 바로 저장 가능)`;
       }
       contentEl.innerHTML = buildPhotoPagesHtml(pages);
       if (docBtn) docBtn.disabled = false;
@@ -4585,8 +4640,17 @@
                 continue;
               }
 
-              const bin = await imageSrcToUint8(item.photoSrc);
-              if (bin && bin.bytes.length > 0) {
+              if (item.noPhoto || !item.photoSrc) {
+                imgCellParts.push(
+                  `<w:tc><w:tcPr><w:tcW w:w="3590" w:type="dxa"/><w:shd w:val="clear" w:color="auto" w:fill="F8FAFC"/><w:vAlign w:val="center"/></w:tcPr>` +
+                  `<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:before="0" w:after="80"/></w:pPr>` +
+                  `<w:r><w:rPr><w:b/><w:color w:val="64748B"/><w:sz w:val="22"/><w:szCs w:val="22"/></w:rPr><w:t>사진 없음</w:t></w:r></w:p>` +
+                  `<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:before="0" w:after="0"/></w:pPr>` +
+                  `<w:r><w:rPr><w:color w:val="334155"/><w:sz w:val="18"/><w:szCs w:val="18"/></w:rPr><w:t>${escapeXml(item.reasonText || item.caption)}</w:t></w:r></w:p></w:tc>`
+                );
+              } else {
+                const bin = await imageSrcToUint8(item.photoSrc);
+                if (bin && bin.bytes.length > 0) {
                 const rId = `rId${nextRelNum++}`;
                 const docPrId = nextImgId++;
                 const mediaName = `image${docPrId}.${bin.ext}`;
@@ -4617,11 +4681,12 @@
                   `<w:tc><w:tcPr><w:tcW w:w="3590" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr>` +
                   `<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:before="0" w:after="0"/></w:pPr><w:r>${drawingXml}</w:r></w:p></w:tc>`
                 );
-              } else {
-                imgCellParts.push(
-                  `<w:tc><w:tcPr><w:tcW w:w="3590" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr>` +
-                  `<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:before="0" w:after="0"/></w:pPr><w:r><w:t>(이미지 불러오기 실패)</w:t></w:r></w:p></w:tc>`
-                );
+                } else {
+                  imgCellParts.push(
+                    `<w:tc><w:tcPr><w:tcW w:w="3590" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr>` +
+                    `<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:before="0" w:after="0"/></w:pPr><w:r><w:t>(이미지 불러오기 실패)</w:t></w:r></w:p></w:tc>`
+                  );
+                }
               }
 
               descCellParts.push(
