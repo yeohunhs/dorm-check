@@ -371,6 +371,10 @@
           🖨️ 사진대지 보고서 (3×6 양식 · PDF / 워드 .docx)
         </button>
 
+        <button onclick="closeDataModal(); openConsolidatedModal();" class="touch-btn w-full rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-extrabold text-xs sm:text-sm whitespace-nowrap transition">
+          🗂️ 회장용 통합 이상목록 (4차 기준 · 1~3차 중복 통합)
+        </button>
+
         <button onclick="exportCSV()" class="touch-btn w-full rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-800 font-bold text-xs sm:text-sm whitespace-nowrap transition">
           📑 이상목록 단순 CSV 다운로드 (사진 URL 포함)
         </button>
@@ -399,6 +403,67 @@
           </button>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- 회장용 통합 이상목록 모달 (4차 기준 · 1~3차 누락 보완 · 중복 통합) -->
+  <div id="consolidatedModal" class="fixed inset-0 z-[60] hidden bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-4">
+    <div class="bg-white rounded-2xl max-w-3xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="px-4 py-3 bg-violet-950 text-white flex items-center justify-between gap-2 shrink-0">
+        <div class="min-w-0">
+          <h3 class="text-sm sm:text-base font-extrabold truncate">🗂️ 회장용 통합 이상목록 (4차 기준 · 중복 통합)</h3>
+          <p class="text-[11px] text-violet-200 truncate">4차 우선 반영 · 4차 미기입 항목은 1~3차에서 자동 보완 · 중복 항목 1건 통합</p>
+        </div>
+        <button onclick="closeConsolidatedModal()" class="w-8 h-8 rounded-lg bg-white/15 hover:bg-white/25 font-extrabold text-white shrink-0">✕</button>
+      </div>
+
+      <div class="p-3 bg-slate-50 border-b border-slate-200 space-y-2.5 shrink-0">
+        <div id="consolidatedSummaryBar" class="rounded-xl bg-white border border-violet-200 px-3 py-2 text-xs font-extrabold text-slate-800 flex items-center justify-between gap-2 flex-wrap">
+          <span>집계 중...</span>
+        </div>
+
+        <div class="flex items-center justify-between gap-1.5 flex-wrap">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <select id="consFilterBuilding" onchange="renderConsolidatedModalContent()" class="h-8 px-2 rounded-xl border border-slate-300 bg-white text-xs font-extrabold text-slate-800">
+              <option value="all">전체동 (1~6동)</option>
+              <option value="1동">1동</option>
+              <option value="2동">2동</option>
+              <option value="3동">3동</option>
+              <option value="4동">4동</option>
+              <option value="5동">5동</option>
+              <option value="6동">6동</option>
+            </select>
+            <select id="consFilterType" onchange="renderConsolidatedModalContent()" class="h-8 px-2 rounded-xl border border-slate-300 bg-white text-xs font-extrabold text-slate-800">
+              <option value="all">전체공간</option>
+              <option value="room">호실</option>
+              <option value="restroom">화장실</option>
+              <option value="living">거실</option>
+            </select>
+            <select id="consFilterSource" onchange="renderConsolidatedModalContent()" class="h-8 px-2 rounded-xl border border-slate-300 bg-white text-xs font-extrabold text-slate-800">
+              <option value="all">전체 (4차+보완)</option>
+              <option value="round4">4차 기준만</option>
+              <option value="carryover">1~3차 보완만</option>
+            </select>
+          </div>
+
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <button onclick="exportConsolidatedExcel()" class="h-8 px-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-[11px] font-extrabold whitespace-nowrap shadow-sm">
+              📊 통합 엑셀 (.xlsx)
+            </button>
+            <button onclick="openConsolidatedPrintReport()" class="h-8 px-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white text-[11px] font-extrabold whitespace-nowrap shadow-sm">
+              🖨️ 통합 사진대지 (.docx/PDF)
+            </button>
+            <button onclick="exportConsolidatedCSV()" class="h-8 px-2.5 rounded-xl bg-slate-700 hover:bg-slate-800 active:scale-95 text-white text-[11px] font-extrabold whitespace-nowrap shadow-sm">
+              📑 통합 CSV
+            </button>
+            <button onclick="copyConsolidatedKakaoReport()" class="h-8 px-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 active:scale-95 text-white text-[11px] font-extrabold whitespace-nowrap shadow-sm">
+              📋 카톡 복사
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div id="consolidatedListBody" class="p-3 overflow-y-auto flex-1 space-y-2 bg-white"></div>
     </div>
   </div>
 
@@ -2770,6 +2835,9 @@
               <button onclick="openPrintReport(true)" class="h-8 px-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-95 text-white text-xs font-extrabold whitespace-nowrap shadow-sm">
                 🖨️ PDF 보고서
               </button>
+              <button onclick="openConsolidatedModal()" title="회장용: 4차 기준 + 1~3차 누락 보완 + 중복 통합" class="h-8 px-2 rounded-xl bg-violet-600 hover:bg-violet-700 active:scale-95 text-white text-[11px] font-extrabold whitespace-nowrap shadow-sm">
+                🗂️ 통합정리
+              </button>
             </div>
           </div>
 
@@ -4376,9 +4444,9 @@
       }
     }
 
-    async function openPrintReport(useCurrentFilters = false) {
-      const allDefects = collectAllDefects();
-      const defects = useCurrentFilters
+    async function openPrintReport(useCurrentFilters = false, customDefects = null, customScopeLabel = null) {
+      const allDefects = Array.isArray(customDefects) ? customDefects : collectAllDefects();
+      const defects = (!Array.isArray(customDefects) && useCurrentFilters)
         ? allDefects.filter(d => {
             const roundOk = state.issueFilterRound === 'all' || String(d.round) === String(state.issueFilterRound);
             const bldOk = state.issueFilterBuilding === 'all' || d.buildingId === state.issueFilterBuilding;
@@ -4455,9 +4523,11 @@
       });
 
       lastPreparedPhotoPages = pages;
-      lastReportScopeLabel = useCurrentFilters
-        ? `${state.issueFilterRound === 'all' ? '전체차수' : state.issueFilterRound + '차'}_${state.issueFilterBuilding === 'all' ? '1~6동' : state.issueFilterBuilding}`
-        : '전체';
+      lastReportScopeLabel = customScopeLabel
+        ? customScopeLabel
+        : (useCurrentFilters
+            ? `${state.issueFilterRound === 'all' ? '전체차수' : state.issueFilterRound + '차'}_${state.issueFilterBuilding === 'all' ? '1~6동' : state.issueFilterBuilding}`
+            : '전체');
 
       if (statusEl) {
         statusEl.textContent = `총 ${pages.length}페이지 · 사진 ${compressedEntries.length}장 경량 압축 완료 (워드 .docx / PDF 바로 저장 가능)`;
@@ -4669,6 +4739,551 @@
 
     function closePrintReport() {
       document.getElementById('printReportOverlay').classList.add('hidden');
+    }
+
+    // =========================================================================
+    // 11-B. 회장용 통합 이상목록 (4차 기준 · 1~3차 누락 보완 · 중복 통합)
+    // =========================================================================
+    function collectConsolidatedDefects() {
+      const rawDefects = collectAllDefects();
+      const unitOrder = {};
+      ALL_UNITS.forEach((u, idx) => { unitOrder[u.uid] = idx; });
+
+      const groupMap = new Map();
+      rawDefects.forEach(d => {
+        const key = d.itemId === 'special'
+          ? `${d.uid}__special__${String(d.facility || '').replace(/\s+/g, '').toLowerCase()}`
+          : `${d.uid}__${d.itemId}`;
+        if (!groupMap.has(key)) groupMap.set(key, []);
+        groupMap.get(key).push(d);
+      });
+
+      const merged = [];
+      let duplicateMergedCount = 0;
+
+      groupMap.forEach((entries) => {
+        entries.sort((a, b) => b.round - a.round);
+        const primary = entries[0];
+        if (entries.length > 1) {
+          duplicateMergedCount += (entries.length - 1);
+        }
+
+        const rounds = [...new Set(entries.map(e => e.round))].sort((a, b) => a - b);
+        const hasRound4 = rounds.includes(4);
+
+        const bestSymptomEntry = entries.find(e => String(e.symptom || '').trim()) || primary;
+        const mergedSymptom = bestSymptomEntry.symptom || '';
+
+        const bestActionEntry = entries.find(e => String(e.action || '').trim()) || primary;
+        const mergedAction = bestActionEntry.action || '수리/교체 요청';
+
+        const seatSet = new Set();
+        entries.forEach(e => (e.seats || []).forEach(s => seatSet.add(String(s))));
+        const mergedSeats = [...seatSet].sort();
+        const mergedSeatLabel = primary.unitType === 'room'
+          ? formatSeatLabel(primary.unitCode, mergedSeats)
+          : '';
+
+        const photoSet = new Set();
+        const mergedPhotos = [];
+        entries.forEach(e => {
+          (e.photoUrls || []).forEach(url => {
+            if (url && !photoSet.has(url)) {
+              photoSet.add(url);
+              mergedPhotos.push(url);
+            }
+          });
+        });
+
+        const bestInspector = (entries.find(e => String(e.updatedBy || '').trim()) || primary).updatedBy || '';
+
+        let mergedConcise = primary.conciseText;
+        if (primary.itemId === 'special') {
+          const cleanFac = String(primary.facility || '').replace(/^\[특이사항\]\s*/, '').trim();
+          mergedConcise = [cleanFac !== '기타 시설' ? cleanFac : '', mergedSymptom.trim()].filter(Boolean).join(' ') || '특이사항';
+        } else {
+          mergedConcise = formatConciseIssueText(primary.itemId, mergedSymptom);
+        }
+
+        merged.push({
+          ...primary,
+          round: primary.round,
+          rounds,
+          roundsLabel: rounds.map(r => `${r}차`).join(', '),
+          sourceType: hasRound4 ? 'round4' : 'carryover',
+          mergedCount: entries.length,
+          seats: mergedSeats,
+          seatLabel: mergedSeatLabel,
+          symptom: mergedSymptom,
+          conciseText: mergedConcise,
+          action: mergedAction,
+          photoUrls: mergedPhotos,
+          photoCount: mergedPhotos.length,
+          updatedBy: bestInspector
+        });
+      });
+
+      merged.sort((a, b) => {
+        const uDiff = (unitOrder[a.uid] ?? 99999) - (unitOrder[b.uid] ?? 99999);
+        if (uDiff !== 0) return uDiff;
+        if ((a.cat || 10) !== (b.cat || 10)) return (a.cat || 10) - (b.cat || 10);
+        return String(a.itemId).localeCompare(String(b.itemId));
+      });
+
+      return {
+        items: merged,
+        rawCount: rawDefects.length,
+        duplicateMergedCount,
+        round4Count: merged.filter(x => x.sourceType === 'round4').length,
+        carryoverCount: merged.filter(x => x.sourceType === 'carryover').length
+      };
+    }
+
+    function getFilteredConsolidatedItems() {
+      const result = collectConsolidatedDefects();
+      const bld = document.getElementById('consFilterBuilding')?.value || 'all';
+      const typ = document.getElementById('consFilterType')?.value || 'all';
+      const src = document.getElementById('consFilterSource')?.value || 'all';
+
+      const filtered = result.items.filter(d => {
+        const bOk = bld === 'all' || d.buildingId === bld;
+        const tOk = typ === 'all' || d.unitType === typ;
+        const sOk = src === 'all' || d.sourceType === src;
+        return bOk && tOk && sOk;
+      });
+      return { ...result, filtered, bld, typ, src };
+    }
+
+    function openConsolidatedModal() {
+      const modal = document.getElementById('consolidatedModal');
+      if (!modal) return;
+      modal.classList.remove('hidden');
+      renderConsolidatedModalContent();
+    }
+
+    function closeConsolidatedModal() {
+      document.getElementById('consolidatedModal')?.classList.add('hidden');
+    }
+
+    function renderConsolidatedModalContent() {
+      const { filtered, rawCount, duplicateMergedCount, round4Count, carryoverCount, items } = getFilteredConsolidatedItems();
+      const summaryEl = document.getElementById('consolidatedSummaryBar');
+      const bodyEl = document.getElementById('consolidatedListBody');
+
+      if (summaryEl) {
+        summaryEl.innerHTML = `
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="text-violet-900">통합 결과: <strong>${filtered.length}건</strong></span>
+            <span class="text-[11px] font-bold text-slate-500">(전체 ${items.length}건 = 4차 기준 ${round4Count} + 1~3차 보완 ${carryoverCount})</span>
+          </div>
+          <span class="px-2 py-0.5 rounded-full bg-violet-100 text-violet-800 text-[11px] font-extrabold whitespace-nowrap">
+            중복 ${duplicateMergedCount}건 통합됨 (원본 ${rawCount}건)
+          </span>
+        `;
+      }
+
+      if (!bodyEl) return;
+      if (filtered.length === 0) {
+        bodyEl.innerHTML = `<div class="py-12 text-center text-xs sm:text-sm text-slate-400 font-semibold">해당 조건의 통합 이상 항목이 없습니다.</div>`;
+        return;
+      }
+
+      const typeLabelMap = {
+        room: { cls: 'bg-rose-600 text-white' },
+        restroom: { cls: 'bg-cyan-700 text-white' },
+        living: { cls: 'bg-violet-700 text-white' }
+      };
+
+      bodyEl.innerHTML = filtered.map(d => {
+        const badge = typeLabelMap[d.unitType] || typeLabelMap.room;
+        const srcBadge = d.sourceType === 'round4'
+          ? `<span class="px-1.5 py-0.5 rounded bg-indigo-600 text-white text-[10px] font-extrabold whitespace-nowrap">4차 기준</span>`
+          : `<span class="px-1.5 py-0.5 rounded bg-amber-500 text-white text-[10px] font-extrabold whitespace-nowrap">${d.round}차 보완</span>`;
+        const dupBadge = d.mergedCount > 1
+          ? `<span class="px-1.5 py-0.5 rounded bg-violet-100 text-violet-800 text-[10px] font-extrabold whitespace-nowrap">🔗 ${escapeHtml(d.roundsLabel)} 통합</span>`
+          : '';
+
+        return `
+          <div onclick="closeConsolidatedModal(); jumpToDefect('${d.uid}', ${d.round});" class="cursor-pointer rounded-xl border ${d.sourceType === 'round4' ? 'border-indigo-200 bg-indigo-50/30 hover:bg-indigo-50/70' : 'border-amber-200 bg-amber-50/40 hover:bg-amber-50/80'} p-3 space-y-1 transition">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                ${srcBadge}
+                ${dupBadge}
+                <span class="px-2 py-0.5 rounded-md ${badge.cls} text-xs font-extrabold whitespace-nowrap">${escapeHtml(d.fullTitle)}</span>
+                ${d.seatLabel ? `<span class="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-800 text-[11px] font-extrabold whitespace-nowrap">🪑 ${escapeHtml(d.seatLabel)}</span>` : ''}
+                <span class="text-xs font-extrabold text-slate-900">${escapeHtml(d.facility)}</span>
+              </div>
+              ${d.photoCount > 0 ? `<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-extrabold whitespace-nowrap shrink-0">📷 ${d.photoCount}장</span>` : ''}
+            </div>
+            <p class="text-xs font-bold text-rose-700">• 증상: ${escapeHtml(d.symptom || '(상세 미기입)')}</p>
+            <p class="text-[11px] font-semibold text-slate-600">• 조치: ${escapeHtml(d.action)}${d.updatedBy ? ` · 👤 ${escapeHtml(d.updatedBy)}` : ''}</p>
+            ${(d.photoUrls && d.photoUrls.length > 0) ? `
+              <div class="flex flex-wrap gap-1.5 pt-1">
+                ${d.photoUrls.map((pUrl, pIdx) => `
+                  <img src="${pUrl}" loading="lazy" decoding="async" onclick="event.stopPropagation(); openPhotoPreview(this.src)" alt="${escapeHtml(d.fullTitle)} 사진 ${pIdx + 1}" class="w-12 h-12 sm:w-14 sm:h-14 rounded-lg object-cover border border-slate-200 bg-white shadow-sm hover:opacity-90 cursor-zoom-in shrink-0" />
+                `).join('')}
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openConsolidatedPrintReport() {
+      const { filtered, bld } = getFilteredConsolidatedItems();
+      const scopeLabel = `통합4차기준_${bld === 'all' ? '1~6동' : bld}`;
+      closeConsolidatedModal();
+      openPrintReport(false, filtered, scopeLabel);
+    }
+
+    function exportConsolidatedCSV() {
+      const { filtered, bld } = getFilteredConsolidatedItems();
+      const headers = ['통합구분', '기준차수', '발견차수이력', '동', '공간구분', '대상위치', '세부자리', '점검항목/시설물', '이상증상', '조치필요사항', '사진수', '사진링크(URL)', '점검자'];
+      const typeKor = { room: '호실', restroom: '화장실', living: '거실' };
+
+      const csvRows = [headers.join(',')];
+      filtered.forEach(d => {
+        const linkText = (d.photoUrls || []).map((url, idx) => {
+          if (typeof url === 'string' && (url.startsWith('http://') || url.startsWith('https://'))) {
+            return url;
+          }
+          return `[내장사진${idx + 1}: 사진대지에서 확인]`;
+        }).join('\n');
+
+        const row = [
+          d.sourceType === 'round4' ? '4차기준' : '1~3차보완',
+          `${d.round}차`,
+          d.roundsLabel,
+          d.buildingId,
+          typeKor[d.unitType] || d.unitType,
+          d.fullTitle,
+          d.seatLabel || '',
+          d.facility,
+          d.symptom || '',
+          d.action || '',
+          d.photoCount,
+          linkText,
+          d.updatedBy || ''
+        ].map(val => `"${String(val).replace(/"/g, '""')}"`);
+        csvRows.push(row.join(','));
+      });
+
+      const blob = new Blob(['\uFEFF' + csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      const dateStr = getTimestampForFilename();
+      const scopeTag = bld === 'all' ? '전체' : bld;
+      a.download = `성빈학사_통합이상목록_4차기준_${scopeTag}_${dateStr}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(`통합 이상목록 CSV 다운로드 완료 (${filtered.length}건)`);
+    }
+
+    async function copyConsolidatedKakaoReport() {
+      const { filtered, bld, duplicateMergedCount } = getFilteredConsolidatedItems();
+      const scopeTitle = bld === 'all'
+        ? '[성빈학사 전체 통합 이상목록 (4차 기준 · 1~3차 보완)]'
+        : `[성빈학사 ${bld} 통합 이상목록 (4차 기준 · 1~3차 보완)]`;
+
+      const lines = [scopeTitle, `총 ${filtered.length}건 (중복 ${duplicateMergedCount}건 통합)`];
+      if (inspectorName) lines.push(`정리자: ${inspectorName}`);
+      lines.push('');
+
+      if (filtered.length === 0) {
+        lines.push('• 이상 및 특이사항 없음');
+      } else {
+        filtered.forEach((d, idx) => {
+          const tag = d.sourceType === 'round4' ? '4차' : `${d.round}차보완`;
+          const hist = d.mergedCount > 1 ? ` [${d.roundsLabel} 통합]` : '';
+          lines.push(`${idx + 1}. [${tag}] ${d.fullTitle}${d.seatLabel ? ` (${d.seatLabel})` : ''} | ${d.facility}${hist}`);
+          lines.push(`   - 증상: ${d.symptom || '상세 미기입'} / 조치: ${d.action}${d.photoCount > 0 ? ` (사진 ${d.photoCount}장)` : ''}`);
+        });
+      }
+
+      const reportText = lines.join('\n');
+      try {
+        await navigator.clipboard.writeText(reportText);
+        showToast('통합 이상목록 카톡 요약이 복사되었습니다!');
+      } catch (e) {
+        const ta = document.createElement('textarea');
+        ta.value = reportText;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast('통합 이상목록 요약이 복사되었습니다!');
+      }
+    }
+
+    async function exportConsolidatedExcel() {
+      if (!window.ExcelJS) {
+        showToast('엑셀 라이브러리 로딩 실패로 통합 CSV로 대체합니다.', 'error');
+        exportConsolidatedCSV();
+        return;
+      }
+
+      const { filtered, bld } = getFilteredConsolidatedItems();
+      showToast('회장용 통합 엑셀(.xlsx · 4차 기준) 생성 중...');
+
+      const defectsByUid = {};
+      filtered.forEach(d => {
+        if (!defectsByUid[d.uid]) defectsByUid[d.uid] = [];
+        defectsByUid[d.uid].push(d);
+      });
+
+      const wb = new window.ExcelJS.Workbook();
+      wb.creator = inspectorName || '성빈학사 시설 점검 시스템';
+      wb.created = new Date();
+
+      const sheetNameMap = {
+        '1동': '1생활관남(1동)',
+        '2동': '1생활관남(2동)',
+        '3동': '1생활관여(3동)',
+        '4동': '1생활관여(4동)',
+        '5동': '2생활관남(5동)',
+        '6동': '2생활관여(6동)'
+      };
+
+      const thinBorder = {
+        top: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+        left: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+        bottom: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+        right: { style: 'thin', color: { argb: 'FFCBD5E1' } }
+      };
+
+      const headerFill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E293B' } };
+      const subHeaderFill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
+      const issueFill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF1F2' } };
+      const lockFill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEF3C7' } };
+      const commonHeaderFill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
+      const colWidths = [12, 9, 22, 22, 16, 20, 15, 18, 15, 15, 16, 22, 11, 12, 26];
+
+      const targetBuildings = bld === 'all'
+        ? BUILDING_CONFIG
+        : BUILDING_CONFIG.filter(x => x.id === bld);
+
+      for (const b of targetBuildings) {
+        const ws = wb.addWorksheet(sheetNameMap[b.id] || b.name, {
+          views: [{ state: 'frozen', ySplit: 3 }]
+        });
+        ws.columns = colWidths.map(w => ({ width: w }));
+
+        ws.mergeCells('A1:O1');
+        const titleCell = ws.getCell('A1');
+        titleCell.value = `${b.name} 호실 시설 점검 통합 현황 (4차 기준 · 1~3차 보완 · ${b.complexFull})`;
+        titleCell.font = { name: '맑은 고딕', size: 13.5, bold: true, color: { argb: 'FFFFFFFF' } };
+        titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF312E81' } };
+        titleCell.alignment = { vertical: 'middle', horizontal: 'center' };
+        ws.getRow(1).height = 28;
+
+        const r2 = ws.getRow(2);
+        const r3 = ws.getRow(3);
+        r2.values = [
+          '호실', '방번호',
+          '1. 건축', '2. 목공', '3. 전기', '4. 설비', '5. 비품',
+          '6. 인터넷(Wi-Fi)', '7. 방충망', '8. 커튼', '9. 청소상태',
+          '10. 특이사항', '사진촬영', '확인자', '비고'
+        ];
+        r3.values = [
+          '', '',
+          '페인트(누수)/블라인드/천장(택스)/바닥',
+          '서랍(사물함)/의자/옷장/신발장',
+          '형광등/전등/센서등',
+          '에어컨/화장실/샤워실',
+          '멀티탭/건조기',
+          '', '', '',
+          '호실/냉장고/전자레인지',
+          '', '', '', ''
+        ];
+
+        ['A', 'B', 'H', 'I', 'J', 'L', 'M', 'N', 'O'].forEach(col => ws.mergeCells(`${col}2:${col}3`));
+        r2.height = 22;
+        r3.height = 24;
+
+        for (let c = 1; c <= 15; c++) {
+          const c2 = r2.getCell(c);
+          const c3 = r3.getCell(c);
+          c2.font = { name: '맑은 고딕', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+          c2.fill = headerFill;
+          c2.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+          c2.border = thinBorder;
+
+          c3.font = { name: '맑은 고딕', size: 8.5, bold: false, color: { argb: 'FF334155' } };
+          c3.fill = subHeaderFill;
+          c3.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+          c3.border = thinBorder;
+        }
+
+        const roomUnits = ALL_UNITS.filter(u => u.buildingId === b.id && u.type === 'room');
+        roomUnits.forEach(unit => {
+          const locked = isUnitLocked(unit.uid);
+          const lockReason = locked ? getUnitLockReason(unit.uid) : '';
+          const isGuestRoom = lockReason.includes('내빈실');
+          const unitDefects = defectsByUid[unit.uid] || [];
+
+          let latestRec = null;
+          for (let r = 4; r >= 1; r--) {
+            if (state.roundData[r]?.[unit.uid]) {
+              latestRec = state.roundData[r][unit.uid];
+              break;
+            }
+          }
+
+          const seatKeys = isGuestRoom ? ['내빈실'] : (b.isNew ? ['3', '2', '1'] : ['2', '1']);
+          const defaultSeatKey = seatKeys[0];
+          const bucketBySeat = {};
+          seatKeys.forEach(sk => {
+            bucketBySeat[sk] = { 1: [], 2: [], 3: [], 4: [], 5: [], 6: [], 7: [], 8: [], 9: [], 10: [], photoCount: 0 };
+          });
+
+          if (!locked) {
+            unitDefects.forEach(d => {
+              const cat = d.cat || 10;
+              const txt = d.sourceType === 'carryover'
+                ? `${d.conciseText}(${d.round}차)`
+                : d.conciseText;
+              const targets = (d.seats && d.seats.length > 0)
+                ? d.seats.filter(s => bucketBySeat[s])
+                : [defaultSeatKey];
+              (targets.length > 0 ? targets : [defaultSeatKey]).forEach(sk => {
+                bucketBySeat[sk][cat].push(txt);
+                bucketBySeat[sk].photoCount += d.photoCount;
+              });
+            });
+          }
+
+          const noteParts = [];
+          if (locked) noteParts.push(`출입불가(${lockReason})`);
+          if (unit.isLeakHistory) noteParts.push('기존누수방');
+          if (latestRec?.extras?.multitapCollected) noteParts.push('멀티탭 회수완료');
+          if (latestRec?.extras?.dryerCollected) noteParts.push('건조기 회수완료');
+          if (latestRec?.extras?.routerMemo?.trim()) noteParts.push(`공유기: ${latestRec.extras.routerMemo.trim()}`);
+          const roomNote = noteParts.join(' / ');
+
+          seatKeys.forEach((sk, sIdx) => {
+            const bk = bucketBySeat[sk];
+            const rowData = [
+              unit.code,
+              isGuestRoom ? '내빈실' : `${sk}번`,
+              bk[1].join(', '),
+              bk[2].join(', '),
+              bk[3].join(', '),
+              bk[4].join(', '),
+              bk[5].join(', '),
+              bk[6].join(', '),
+              bk[7].join(', '),
+              bk[8].join(', '),
+              bk[9].join(', '),
+              bk[10].join(', '),
+              bk.photoCount > 0 ? `O (${bk.photoCount}장)` : '',
+              sIdx === 0 ? (latestRec?.updatedBy || '') : '',
+              sIdx === 0 ? roomNote : ''
+            ];
+
+            const row = ws.addRow(rowData);
+            row.height = 20;
+            for (let c = 1; c <= 15; c++) {
+              const cell = row.getCell(c);
+              cell.font = { name: '맑은 고딕', size: 9.5, color: { argb: 'FF0F172A' } };
+              cell.border = thinBorder;
+              cell.alignment = { vertical: 'middle', horizontal: (c <= 2 || c === 13 || c === 14) ? 'center' : 'left', wrapText: true };
+
+              if (locked) {
+                cell.fill = lockFill;
+                cell.font = { name: '맑은 고딕', size: 9, color: { argb: 'FF92400E' } };
+              } else if (c >= 3 && c <= 12 && cell.value) {
+                cell.fill = issueFill;
+                cell.font = { name: '맑은 고딕', size: 9.5, bold: true, color: { argb: 'FFBE123C' } };
+              }
+            }
+          });
+        });
+
+        const divRow = ws.addRow(['공동시설 (화장실 · 거실 · 복도 등)']);
+        ws.mergeCells(`A${divRow.number}:O${divRow.number}`);
+        divRow.height = 24;
+        const divCell = divRow.getCell(1);
+        divCell.font = { name: '맑은 고딕', size: 10.5, bold: true, color: { argb: 'FF0F172A' } };
+        divCell.fill = commonHeaderFill;
+        divCell.alignment = { vertical: 'middle', horizontal: 'left' };
+        for (let c = 1; c <= 15; c++) divRow.getCell(c).border = thinBorder;
+
+        const sharedUnits = ALL_UNITS.filter(u => u.buildingId === b.id && u.type !== 'room');
+        let sharedAdded = 0;
+
+        sharedUnits.forEach(unit => {
+          const unitDefects = defectsByUid[unit.uid] || [];
+          if (unitDefects.length === 0) return;
+
+          const bk = { 1: [], 2: [], 3: [], 4: [], 5: [], 6: [], 7: [], 8: [], 9: [], 10: [], photoCount: 0 };
+          let lastInspector = '';
+          unitDefects.forEach(d => {
+            const cat = d.cat || 10;
+            const txt = d.sourceType === 'carryover'
+              ? `${d.conciseText}(${d.round}차)`
+              : d.conciseText;
+            bk[cat].push(txt);
+            bk.photoCount += d.photoCount;
+            if (!lastInspector && d.updatedBy) lastInspector = d.updatedBy;
+          });
+
+          sharedAdded++;
+          const row = ws.addRow([
+            formatLocationForReport(unit, []),
+            unit.type === 'restroom' ? '화장실' : '거실',
+            bk[1].join(', '),
+            bk[2].join(', '),
+            bk[3].join(', '),
+            bk[4].join(', '),
+            bk[5].join(', '),
+            bk[6].join(', '),
+            bk[7].join(', '),
+            bk[8].join(', '),
+            bk[9].join(', '),
+            bk[10].join(', '),
+            bk.photoCount > 0 ? `O (${bk.photoCount}장)` : '',
+            lastInspector,
+            ''
+          ]);
+          row.height = 22;
+          for (let c = 1; c <= 15; c++) {
+            const cell = row.getCell(c);
+            cell.font = { name: '맑은 고딕', size: 9.5, color: { argb: 'FF0F172A' } };
+            cell.border = thinBorder;
+            cell.alignment = { vertical: 'middle', horizontal: (c <= 2 || c === 13 || c === 14) ? 'center' : 'left', wrapText: true };
+            if (c >= 3 && c <= 12 && cell.value) {
+              cell.fill = issueFill;
+              cell.font = { name: '맑은 고딕', size: 9.5, bold: true, color: { argb: 'FFBE123C' } };
+            }
+          }
+        });
+
+        if (sharedAdded === 0) {
+          const emptyRow = ws.addRow(['공용 공간 이상 없음', '', '', '', '', '', '', '', '', '', '', '', '', '', '']);
+          ws.mergeCells(`A${emptyRow.number}:O${emptyRow.number}`);
+          emptyRow.height = 20;
+          emptyRow.getCell(1).font = { name: '맑은 고딕', size: 9, color: { argb: 'FF64748B' } };
+          emptyRow.getCell(1).alignment = { vertical: 'middle', horizontal: 'center' };
+          for (let c = 1; c <= 15; c++) emptyRow.getCell(c).border = thinBorder;
+        }
+      }
+
+      const buffer = await wb.xlsx.writeBuffer();
+      const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      const dateStr = getTimestampForFilename();
+      const scopeTag = bld === 'all' ? '전체' : bld;
+      a.download = `성빈학사_호실시설점검_통합4차기준_${scopeTag}_${dateStr}.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('회장용 통합 엑셀(.xlsx · 4차 기준) 다운로드 완료!');
     }
 
     // =========================================================================
