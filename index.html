@@ -534,10 +534,10 @@
     ]);
 
     const BUILDING_CONFIG = [
-      { id: '1동', num: 1, name: '1동', complex: '구관', complexFull: '제1생활관(구관)', gender: '남', isNew: false, maxRound: 3, floors: [2, 3, 4], roomsPerFloor: 11 },
-      { id: '2동', num: 2, name: '2동', complex: '구관', complexFull: '제1생활관(구관)', gender: '남', isNew: false, maxRound: 3, floors: [1, 2, 3, 4], roomsPerFloor: 11 },
-      { id: '3동', num: 3, name: '3동', complex: '구관', complexFull: '제1생활관(구관)', gender: '여', isNew: false, maxRound: 3, floors: [1, 2, 3, 4], roomsPerFloor: 11 },
-      { id: '4동', num: 4, name: '4동', complex: '구관', complexFull: '제1생활관(구관)', gender: '여', isNew: false, maxRound: 3, floors: [2, 3, 4], roomsPerFloor: 11 },
+      { id: '1동', num: 1, name: '1동', complex: '구관', complexFull: '제1생활관(구관)', gender: '남', isNew: false, maxRound: 4, floors: [2, 3, 4], roomsPerFloor: 11 },
+      { id: '2동', num: 2, name: '2동', complex: '구관', complexFull: '제1생활관(구관)', gender: '남', isNew: false, maxRound: 4, floors: [1, 2, 3, 4], roomsPerFloor: 11 },
+      { id: '3동', num: 3, name: '3동', complex: '구관', complexFull: '제1생활관(구관)', gender: '여', isNew: false, maxRound: 4, floors: [1, 2, 3, 4], roomsPerFloor: 11 },
+      { id: '4동', num: 4, name: '4동', complex: '구관', complexFull: '제1생활관(구관)', gender: '여', isNew: false, maxRound: 4, floors: [2, 3, 4], roomsPerFloor: 11 },
       { id: '5동', num: 5, name: '5동', complex: '신관', complexFull: '제2생활관(신관)', gender: '남', isNew: true, maxRound: 4, floors: [1, 2, 3, 4, 5, 6, 7, 8], roomsPerFloor: 9 },
       { id: '6동', num: 6, name: '6동', complex: '신관', complexFull: '제2생활관(신관)', gender: '여', isNew: true, maxRound: 4, floors: [1, 2, 3, 4, 5, 6, 7, 8], roomsPerFloor: 9 }
     ];
@@ -1568,7 +1568,7 @@
 
     function getEffectiveRound(buildingId, desiredRound) {
       const b = BUILDING_CONFIG.find(x => x.id === buildingId);
-      const maxR = b ? b.maxRound : 3;
+      const maxR = b ? b.maxRound : 4;
       return Math.min(Math.max(1, desiredRound || 1), maxR);
     }
 
@@ -1826,7 +1826,7 @@
           <div class="flex items-center justify-between gap-2">
             <div>
               <h2 class="text-sm sm:text-base font-extrabold text-slate-900">📊 차수별 통합 점검 현황</h2>
-              <p class="text-[11px] text-slate-500">구관 1~3차 · 신관 1~4차 (호실 298 + 화장실 110 + 거실 62)</p>
+              <p class="text-[11px] text-slate-500">구관·신관 전 동 1~4차 (호실 298 + 화장실 110 + 거실 62)</p>
             </div>
             <div class="flex bg-slate-100 p-1 rounded-xl gap-1 shrink-0">
               ${[1, 2, 3, 4].map(rnd => `
