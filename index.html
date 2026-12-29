@@ -412,7 +412,7 @@
       <div class="px-4 py-3 bg-violet-950 text-white flex items-center justify-between gap-2 shrink-0">
         <div class="min-w-0">
           <h3 class="text-sm sm:text-base font-extrabold truncate">🗂️ 회장용 통합 이상목록 (4차 기준 · 중복 통합)</h3>
-          <p class="text-[11px] text-violet-200 truncate">4차 우선 반영 · 4차 미기입 항목은 1~3차에서 자동 보완 · 중복 항목 1건 통합</p>
+          <p class="text-[11px] text-violet-200 truncate">4차 우선 반영 · 4차 미기입 항목·사진은 1~3차에서 자동 보완 · 중복 사진 제외</p>
         </div>
         <button onclick="closeConsolidatedModal()" class="w-8 h-8 rounded-lg bg-white/15 hover:bg-white/25 font-extrabold text-white shrink-0">✕</button>
       </div>
@@ -4784,16 +4784,18 @@
           ? formatSeatLabel(primary.unitCode, mergedSeats)
           : '';
 
+        // 최신 차수(4차 우선)에 사진이 있으면 해당 차수 사진만 사용, 없을 때만 이전 차수 중 가장 최신 사진으로 보완
+        const bestPhotoEntry = entries.find(e => Array.isArray(e.photoUrls) && e.photoUrls.some(Boolean));
         const photoSet = new Set();
         const mergedPhotos = [];
-        entries.forEach(e => {
-          (e.photoUrls || []).forEach(url => {
+        if (bestPhotoEntry) {
+          (bestPhotoEntry.photoUrls || []).forEach(url => {
             if (url && !photoSet.has(url)) {
               photoSet.add(url);
               mergedPhotos.push(url);
             }
           });
-        });
+        }
 
         const bestInspector = (entries.find(e => String(e.updatedBy || '').trim()) || primary).updatedBy || '';
 
@@ -4870,10 +4872,11 @@
       const summaryEl = document.getElementById('consolidatedSummaryBar');
       const bodyEl = document.getElementById('consolidatedListBody');
 
+      const filteredPhotoTotal = filtered.reduce((sum, d) => sum + (d.photoCount || 0), 0);
       if (summaryEl) {
         summaryEl.innerHTML = `
           <div class="flex items-center gap-2 flex-wrap">
-            <span class="text-violet-900">통합 결과: <strong>${filtered.length}건</strong></span>
+            <span class="text-violet-900">통합 결과: <strong>${filtered.length}건</strong> <span class="text-emerald-700">(사진 ${filteredPhotoTotal}장)</span></span>
             <span class="text-[11px] font-bold text-slate-500">(전체 ${items.length}건 = 4차 기준 ${round4Count} + 1~3차 보완 ${carryoverCount})</span>
           </div>
           <span class="px-2 py-0.5 rounded-full bg-violet-100 text-violet-800 text-[11px] font-extrabold whitespace-nowrap">
